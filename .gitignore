@@ -1,0 +1,25 @@
+# Archivos de compilación de Archiso
+/work/
+/out/
+
+# Cachés y temporales
+*.log
+*.tmp
+*.swp
+*~
+
+# Entornos Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Archivos ISO
+*.iso
+*.img
+
+# Archivos locales o sensibles de Archiso
+/iso/profile/airootfs/etc/shadow
+/iso/profile/airootfs/etc/passwd
+/iso/profile/packages.x86_64.bak
+/iso/profile/profiledef.sh.bak

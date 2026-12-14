@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flat-darkness-9b33",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./web"
+  }
+}

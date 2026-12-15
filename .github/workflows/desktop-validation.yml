@@ -67,10 +67,22 @@ jobs:
             archlinux:latest \
             bash -lc 'pacman -Syu --noconfirm archiso && bash iso/build-astirion.sh'
 
-      - name: Upload development ISO
+      - name: Install QEMU for a diskless guest boot test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86
+
+      - name: Boot ISO in QEMU and verify live desktop
+        run: |
+          python iso/test-astirion-boot.py out/*.iso --timeout 300
+
+      - name: Upload development ISO and boot report
         uses: actions/upload-artifact@v4
         with:
           name: astirionos-x86_64-development-iso
-          path: out/*.iso
+          path: |
+            out/*.iso
+            out/qemu-smoke/boot-report.txt
+            out/qemu-smoke/qemu.log
           if-no-files-found: error
           retention-days: 7

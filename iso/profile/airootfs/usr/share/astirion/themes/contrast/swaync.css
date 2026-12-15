@@ -1,5 +1,5 @@
-.widget-title > button { background: #7b2730; color: #ffffff; border: 1px solid #e0b1b5; }
-.notification-row .notification-background { background: rgba(24, 26, 30, 0.97); border-color: rgba(255, 255, 255, 0.20); }
-.notification-row .notification-background:hover { background: rgba(41, 43, 48, 0.99); }
-.summary { color: #ffffff; }
-.body { color: #e1e3e6; }
+.control-center .widget-title > button { background: #7b2730; color: #ffffff; border: 1px solid #e0b1b5; }
+.control-center .notification-row .notification-background { background: rgba(24, 26, 30, 0.97); border-color: rgba(255, 255, 255, 0.20); }
+.control-center .notification-row .notification-background:hover { background: rgba(41, 43, 48, 0.99); }
+.control-center .summary { color: #ffffff; }
+.control-center .body { color: #e1e3e6; }

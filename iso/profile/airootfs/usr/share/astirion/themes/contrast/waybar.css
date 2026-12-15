@@ -1,6 +1,6 @@
 /* ASTIRION HIGH CONTRAST — accessible text and clearly separated controls */
-#custom-launcher { background-color: rgba(122, 35, 46, 0.96); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.25); }
-#workspaces button.active { background-color: #7b2730; color: #ffffff; border: 1px solid #e0b1b5; }
-#custom-control { background-color: rgba(123, 39, 48, 0.90); color: #ffffff; border-color: rgba(240, 205, 208, 0.65); }
-#custom-notifications { background-color: rgba(255, 255, 255, 0.12); color: #ffffff; border-color: rgba(255, 255, 255, 0.24); }
-#clock, #cpu, #memory, #pulseaudio, #network, #battery { color: #ffffff; border-color: rgba(255, 255, 255, 0.20); }
+window#waybar #custom-launcher { background-color: rgba(122, 35, 46, 0.96); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.25); }
+window#waybar #workspaces button.active { background-color: #7b2730; color: #ffffff; border: 1px solid #e0b1b5; }
+window#waybar #custom-control { background-color: rgba(123, 39, 48, 0.90); color: #ffffff; border-color: rgba(240, 205, 208, 0.65); }
+window#waybar #custom-notifications { background-color: rgba(255, 255, 255, 0.12); color: #ffffff; border-color: rgba(255, 255, 255, 0.24); }
+window#waybar #clock, window#waybar #cpu, window#waybar #memory, window#waybar #pulseaudio, window#waybar #network, window#waybar #battery { color: #ffffff; border-color: rgba(255, 255, 255, 0.20); }

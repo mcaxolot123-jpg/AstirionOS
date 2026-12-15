@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Headless QEMU boot smoke test for the AstirionOS live ISO.
+
+A QEMU Guest Agent channel is used to inspect the guest after boot. No
+virtual hard disk is attached, so this test cannot alter host storage.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+
+def request(sock: socket.socket, reader, command: str, arguments: dict | None = None) -> dict:
+    payload = {"execute": command}
+    if arguments is not None:
+        payload["arguments"] = arguments
+    sock.sendall(json.dumps(payload).encode("utf-8") + b"\n")
+    while True:
+        line = reader.readline()
+        if not line:
+            raise RuntimeError(f"QEMU Guest Agent disconnected during {command}")
+        response = json.loads(line)
+        if "return" in response or "error" in response:
+            if "error" in response:
+                raise RuntimeError(f"QGA {command} failed: {response['error']}")
+            return response["return"]
+
+
+def guest_exec(sock: socket.socket, reader, command: str, timeout: int = 120) -> tuple[int, str, str]:
+    result = request(
+        sock,
+        reader,
+        "guest-exec",
+        {
+            "path": "/usr/bin/bash",
+            "arg": ["-lc", command],
+            "capture-output": True,
+        },
+    )
+    pid = result["pid"]
+    deadline = time.monotonic() + timeout
+
+    while time.monotonic() < deadline:
+        status = request(sock, reader, "guest-exec-status", {"pid": pid})
+        if status.get("exited"):
+            stdout = base64.b64decode(status.get("out-data", "")).decode("utf-8", "replace")
+            stderr = base64.b64decode(status.get("err-data", "")).decode("utf-8", "replace")
+            return int(status.get("exitcode", 1)), stdout, stderr
+        time.sleep(1)
+
+    raise TimeoutError(f"Guest command timed out: {command}")
+
+
+def wait_for_agent(sock_path: Path, process: subprocess.Popen, log_path: Path, timeout: int = 240):
+    deadline = time.monotonic() + timeout
+    last_error = None
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            details = log_path.read_text(encoding="utf-8", errors="replace")[-8000:]
+            raise RuntimeError(f"QEMU exited with code {process.returncode}.\n{details}")
+        if sock_path.exists():
+            try:
+                connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                connection.settimeout(10)
+                connection.connect(str(sock_path))
+                reader = connection.makefile("rb")
+                request(connection, reader, "guest-ping")
+                return connection, reader
+            except (OSError, RuntimeError, json.JSONDecodeError) as error:
+                last_error = error
+                try:
+                    connection.close()
+                except Exception:
+                    pass
+        time.sleep(2)
+    details = log_path.read_text(encoding="utf-8", errors="replace")[-8000:]
+    raise TimeoutError(f"Guest Agent did not become ready: {last_error}\n{details}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("iso", type=Path)
+    parser.add_argument("--timeout", type=int, default=240)
+    parser.add_argument("--output-dir", type=Path, default=Path("out/qemu-smoke"))
+    args = parser.parse_args()
+
+    iso = args.iso.resolve()
+    if not iso.is_file():
+        print(f"ISO not found: {iso}", file=sys.stderr)
+        return 2
+
+    qemu = "qemu-system-x86_64"
+    if not shutil_which(qemu):
+        print("qemu-system-x86_64 is not installed.", file=sys.stderr)
+        return 2
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    report_path = args.output_dir / "boot-report.txt"
+    qemu_log = args.output_dir / "qemu.log"
+
+    with tempfile.TemporaryDirectory(prefix="astirion-qemu-") as temporary:
+        temp = Path(temporary)
+        agent_socket = temp / "qga.sock"
+        use_kvm = Path("/dev/kvm").exists() and os.access("/dev/kvm", os.R_OK | os.W_OK)
+        acceleration = "kvm" if use_kvm else "tcg,thread=multi"
+        cpu = "host" if use_kvm else "max"
+
+        command = [
+            qemu,
+            "-name", "AstirionOS-QEMU-Smoke",
+            "-machine", "q35",
+            "-accel", acceleration,
+            "-cpu", cpu,
+            "-m", "3072",
+            "-smp", "2",
+            "-device", "virtio-vga",
+            "-display", "none",
+            "-drive", f"file={iso},media=cdrom,readonly=on",
+            "-boot", "order=d",
+            "-netdev", "user,id=astirion-net",
+            "-device", "virtio-net-pci,netdev=astirion-net",
+            "-device", "virtio-serial-pci",
+            "-chardev", f"socket,path={agent_socket},server=on,wait=off,id=qga0",
+            "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
+            "-monitor", "none",
+            "-serial", f"file:{qemu_log}",
+            "-no-reboot",
+        ]
+
+        print("Starting diskless AstirionOS VM.")
+        print(f"Acceleration: {acceleration}")
+        print("No virtual hard disk or host block device is attached.")
+
+        with qemu_log.open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+
+        connection = None
+        try:
+            connection, reader = wait_for_agent(
+                agent_socket, process, qemu_log, timeout=args.timeout
+            )
+            print("QEMU Guest Agent connected.")
+
+            command = r"""
+set -eu
+echo '== system services =='
+for service in astirion-live-user.service greetd.service NetworkManager.service qemu-guest-agent.service; do
+    state="$(systemctl is-active "$service" 2>/dev/null || true)"
+    printf '%s: %s\n' "$service" "$state"
+    [ "$state" = active ] || exit 20
+done
+
+echo '== live user =='
+uid="$(id -u astirion)"
+printf 'astirion uid: %s\n' "$uid"
+[ "$uid" = 1000 ]
+
+echo '== desktop processes =='
+for process in wayfire waybar swaync; do
+    for attempt in $(seq 1 60); do
+        if pgrep -x "$process" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 2
+    done
+    pgrep -a -x "$process"
+done
+
+echo '== user audio processes =='
+for process in pipewire wireplumber pipewire-pulse; do
+    pgrep -u astirion -a -x "$process" || true
+done
+
+echo '== Astirion desktop files =='
+for file in \
+  /usr/local/bin/astirion-control-center \
+  /usr/local/bin/astirion-app-center \
+  /usr/local/bin/astirion-installer \
+  /usr/local/bin/astirion-actions-service \
+  /usr/share/astirion/desktop-packages.txt \
+  /usr/share/astirion/themes/graphite/waybar.css; do
+    test -r "$file"
+    echo "$file: present"
+done
+"""
+            exit_code, stdout, stderr = guest_exec(connection, reader, command, timeout=180)
+            report = (
+                "AstirionOS QEMU live boot smoke test\n"
+                f"ISO: {iso.name}\n"
+                f"Acceleration: {acceleration}\n"
+                f"Exit code: {exit_code}\n\n"
+                f"STDOUT:\n{stdout}\nSTDERR:\n{stderr}\n"
+            )
+            report_path.write_text(report, encoding="utf-8")
+            print(report)
+            if exit_code != 0:
+                return exit_code
+            print("AstirionOS live boot smoke test passed.")
+            return 0
+        except Exception as error:
+            report_path.write_text(
+                f"AstirionOS QEMU live boot smoke test failed:\n{error}\n",
+                encoding="utf-8",
+            )
+            print(f"QEMU smoke test failed: {error}", file=sys.stderr)
+            return 1
+        finally:
+            if connection is not None:
+                try:
+                    connection.close()
+                except OSError:
+                    pass
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+
+
+def shutil_which(command: str) -> str | None:
+    from shutil import which
+    return which(command)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

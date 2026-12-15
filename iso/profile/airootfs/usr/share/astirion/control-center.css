@@ -163,3 +163,52 @@ combobox button {
     font-family: monospace;
     font-size: 11px;
 }
+
+
+/* Theme variants for the Control Center. All remain matte and restrained. */
+.shell.theme-graphite .brand-mark {
+    background-color: #91343d;
+}
+.shell.theme-carbon .brand-mark {
+    background-color: #62666d;
+}
+.shell.theme-carbon .nav-button.selected {
+    color: #f1f2f3;
+    background-color: rgba(103, 108, 116, 0.48);
+    border-color: rgba(190, 194, 200, 0.17);
+}
+.shell.theme-contrast {
+    background-color: rgba(8, 9, 11, 0.96);
+}
+.shell.theme-contrast .settings-card {
+    background-color: rgba(16, 18, 22, 0.96);
+    border-color: rgba(245, 246, 248, 0.25);
+}
+.shell.theme-contrast .muted {
+    color: #d0d2d6;
+}
+.shell.theme-contrast .nav-button.selected {
+    color: #ffffff;
+    background-color: #7b2730;
+    border-color: #d5a4a8;
+}
+
+.warning-text {
+    color: #d9a4a7;
+    background-color: rgba(145, 52, 61, 0.15);
+    border: 1px solid rgba(192, 105, 113, 0.22);
+    border-radius: 10px;
+    padding: 12px;
+}
+
+.primary-action {
+    color: #ffffff;
+    background-color: #893943;
+    border: 1px solid rgba(218, 153, 158, 0.24);
+    border-radius: 10px;
+    padding: 11px 16px;
+    font-weight: 700;
+}
+.primary-action:hover {
+    background-color: #9a4650;
+}

@@ -5,7 +5,7 @@ LIVE_USER="astirion"
 
 if ! id "$LIVE_USER" >/dev/null 2>&1; then
     useradd --create-home --uid 1000 --user-group \
-        --groups wheel,audio,video,input,storage \
+        --groups wheel,audio,video \
         --shell /bin/bash "$LIVE_USER"
 fi
 

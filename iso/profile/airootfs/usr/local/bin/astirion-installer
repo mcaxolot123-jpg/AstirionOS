@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""AstirionOS installer front-end.
+
+This screen performs read-only preflight checks and opens archinstall in a
+visible terminal. Disk selection and partition confirmation remain inside
+the interactive archinstall workflow.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gio, Gtk
+
+APP_ID = "org.astirion.Installer"
+
+
+def read_command(args: list[str], fallback: str = "No disponible") -> str:
+    try:
+        result = subprocess.run(
+            args, capture_output=True, text=True, timeout=4, check=False
+        )
+        if result.returncode == 0:
+            return result.stdout.strip() or fallback
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return fallback
+
+
+def system_facts() -> list[tuple[str, str]]:
+    firmware = "UEFI" if Path("/sys/firmware/efi").exists() else "BIOS / modo heredado"
+    network = read_command(["nmcli", "-t", "-f", "STATE", "general"])
+    disks = read_command(
+        ["lsblk", "-d", "-n", "-o", "NAME,SIZE,MODEL"],
+        "No se pudieron consultar los discos.",
+    )
+    try:
+        memory_kib = 0
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemTotal:"):
+                memory_kib = int(line.split()[1])
+                break
+        memory = f"{memory_kib / 1024 / 1024:.1f} GiB RAM" if memory_kib else "No disponible"
+    except (OSError, ValueError, IndexError):
+        memory = "No disponible"
+
+    return [
+        ("Firmware", firmware),
+        ("Red", network),
+        ("Memoria", memory),
+        ("Discos detectados", disks),
+    ]
+
+
+class AstirionInstaller(Gtk.Application):
+    def __init__(self) -> None:
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
+        self.install_button: Gtk.Button | None = None
+        self.window: Gtk.ApplicationWindow | None = None
+
+    def do_activate(self) -> None:
+        if self.window is not None:
+            self.window.present()
+            return
+
+        self.window = Gtk.ApplicationWindow(application=self)
+        self.window.set_title("AstirionOS · Instalador")
+        self.window.set_default_size(760, 650)
+        self.window.set_resizable(False)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        root.set_margin_top(28)
+        root.set_margin_bottom(26)
+        root.set_margin_start(30)
+        root.set_margin_end(30)
+        self.window.set_child(root)
+
+        logo = Gtk.Label(label="ASTIRIONOS")
+        logo.set_xalign(0)
+        logo.add_css_class("page-heading")
+        root.append(logo)
+
+        heading = Gtk.Label(label="Preparar instalación")
+        heading.set_xalign(0)
+        heading.add_css_class("section-title")
+        root.append(heading)
+
+        intro = Gtk.Label(
+            label="Este asistente comprueba el entorno y abre el instalador interactivo de Arch Linux. No selecciona discos ni modifica particiones automáticamente."
+        )
+        intro.set_xalign(0)
+        intro.set_wrap(True)
+        intro.add_css_class("muted")
+        root.append(intro)
+
+        facts_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        facts_card.add_css_class("settings-card")
+        facts_title = Gtk.Label(label="Comprobaciones del equipo")
+        facts_title.set_xalign(0)
+        facts_title.add_css_class("card-title")
+        facts_card.append(facts_title)
+
+        for label, value in system_facts():
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+            key = Gtk.Label(label=label)
+            key.set_xalign(0)
+            key.set_size_request(150, -1)
+            key.add_css_class("row-title")
+            val = Gtk.Label(label=value)
+            val.set_xalign(0)
+            val.set_wrap(True)
+            val.set_selectable(True)
+            val.add_css_class("muted")
+            line.append(key)
+            line.append(val)
+            facts_card.append(line)
+        root.append(facts_card)
+
+        warning = Gtk.Label(
+            label="IMPORTANTE: elegir el disco equivocado o confirmar un particionado incorrecto puede borrar archivos. Haz una copia de seguridad y revisa el modelo y tamaño del disco antes de continuar."
+        )
+        warning.set_xalign(0)
+        warning.set_wrap(True)
+        warning.add_css_class("warning-text")
+        root.append(warning)
+
+        self.confirm = Gtk.CheckButton(
+            label="Entiendo que la selección del disco y las particiones se hará manualmente en archinstall."
+        )
+        self.confirm.connect("toggled", self.on_confirm_toggled)
+        root.append(self.confirm)
+
+        self.install_button = Gtk.Button(label="Abrir instalador interactivo")
+        self.install_button.add_css_class("primary-action")
+        self.install_button.set_halign(Gtk.Align.START)
+        self.install_button.set_sensitive(False)
+        self.install_button.connect("clicked", self.on_launch_installer)
+        root.append(self.install_button)
+
+        footnote = Gtk.Label(
+            label="Después de instalar Arch Linux y reiniciar, clona el repositorio AstirionOS y ejecuta installer/install-desktop.sh para aplicar el escritorio y sus configuraciones."
+        )
+        footnote.set_xalign(0)
+        footnote.set_wrap(True)
+        footnote.add_css_class("muted")
+        root.append(footnote)
+
+        self.window.present()
+
+    def on_confirm_toggled(self, checkbox: Gtk.CheckButton) -> None:
+        if self.install_button is not None:
+            self.install_button.set_sensitive(checkbox.get_active())
+
+    def on_launch_installer(self, *_args: object) -> None:
+        if not shutil.which("archinstall"):
+            self.show_error("No se encontró archinstall en este entorno.")
+            return
+        if not shutil.which("foot"):
+            self.show_error("No se encontró el terminal Foot.")
+            return
+        try:
+            subprocess.Popen(
+                ["foot", "-e", "sudo", "archinstall"],
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError as error:
+            self.show_error(f"No se pudo abrir archinstall: {error}")
+
+    def show_error(self, message: str) -> None:
+        if self.window is None:
+            return
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=Gtk.MessageType.ERROR,
+            buttons=Gtk.ButtonsType.CLOSE,
+            text="No se pudo iniciar el instalador",
+        )
+        dialog.format_secondary_text(message)
+        dialog.connect("response", lambda dlg, _response: dlg.destroy())
+        dialog.present()
+
+
+def main() -> int:
+    return AstirionInstaller().run(None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -15,7 +15,7 @@ from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, Gtk
+from gi.repository import Gdk, Gio, Gtk
 
 APP_ID = "org.astirion.Installer"
 
@@ -63,7 +63,18 @@ class AstirionInstaller(Gtk.Application):
         self.install_button: Gtk.Button | None = None
         self.window: Gtk.ApplicationWindow | None = None
 
+    def load_theme(self) -> None:
+        display = Gdk.Display.get_default()
+        css_path = "/usr/share/astirion/control-center.css"
+        if display is not None and __import__("pathlib").Path(css_path).exists():
+            provider = Gtk.CssProvider()
+            provider.load_from_path(css_path)
+            Gtk.StyleContext.add_provider_for_display(
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+
     def do_activate(self) -> None:
+        self.load_theme()
         if self.window is not None:
             self.window.present()
             return

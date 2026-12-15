@@ -30,7 +30,14 @@ printf 'Perfil: %s\n' "$PROFILE"
 printf 'Temporal: %s\n' "$WORK_DIR"
 printf 'Salida: %s\n\n' "$OUT_DIR"
 
-sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$PROFILE"
+if [[ "$EUID" -eq 0 ]]; then
+    mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$PROFILE"
+elif command -v sudo >/dev/null 2>&1; then
+    sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$PROFILE"
+else
+    printf 'ERROR: ejecuta como root o instala sudo.\n' >&2
+    exit 1
+fi
 
 printf '\nCompilación terminada. Imágenes generadas:\n'
 find "$OUT_DIR" -maxdepth 1 -type f -name '*.iso' -printf '%f  %k KiB\n' | sort

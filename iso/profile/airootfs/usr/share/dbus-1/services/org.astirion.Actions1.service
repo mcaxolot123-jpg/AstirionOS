@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.astirion.Actions1
+Exec=/usr/bin/python /usr/local/bin/astirion-actions-service

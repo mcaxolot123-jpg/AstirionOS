@@ -6,7 +6,7 @@
 
 .control-center {
     color: #e6e7e9;
-    background: rgba(25, 27, 31, 0.91);
+    background: rgba(25, 27, 31, 0.86);
     border: 1px solid rgba(225, 228, 232, 0.12);
     border-radius: 18px;
     box-shadow: 0 12px 34px rgba(0, 0, 0, 0.24);
@@ -41,7 +41,7 @@
 }
 
 .notification-row .notification-background {
-    background: rgba(43, 46, 52, 0.84);
+    background: rgba(43, 46, 52, 0.79);
     border: 1px solid rgba(255, 255, 255, 0.075);
     border-radius: 13px;
     margin: 5px 10px;

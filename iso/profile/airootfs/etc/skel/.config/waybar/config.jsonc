@@ -104,6 +104,6 @@
   "custom/control": {
     "format": "AJUSTES",
     "tooltip": "Centro de control de AstirionOS",
-    "on-click": "astirion-control-center"
+    "on-click": "python /usr/local/bin/astirion-control-center"
   }
 }

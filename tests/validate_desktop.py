@@ -138,7 +138,12 @@ def main() -> int:
 
     qemu_test = ROOT / "iso/test-astirion-boot.py"
     try:
-        compile(qemu_test.read_text(encoding="utf-8"), str(qemu_test), "exec")
+        qemu_source = qemu_test.read_text(encoding="utf-8")
+        compile(qemu_source, str(qemu_test), "exec")
+        check("def capture_screenshot(" in qemu_source, "QEMU smoke test must capture the live desktop.")
+        check("astirion-desktop.png" in qemu_source, "QEMU smoke test must export a PNG desktop screenshot.")
+        check('"-monitor", f"unix:{monitor_socket},server=on,wait=off"' in qemu_source,
+              "QEMU smoke test must expose a monitor for framebuffer capture.")
     except (OSError, SyntaxError) as error:
         ERRORS.append(f"QEMU boot test Python: {error}")
 

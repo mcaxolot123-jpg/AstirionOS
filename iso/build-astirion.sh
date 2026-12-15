@@ -13,9 +13,9 @@ if ! command -v mkarchiso >/dev/null 2>&1; then
 fi
 
 case "$(uname -m)" in
-    x86_64|aarch64) ;;
+    x86_64) ;;
     *)
-        printf 'ERROR: arquitectura no soportada por este perfil: %s\n' "$(uname -m)" >&2
+        printf 'ERROR: la primera edición gráfica de AstirionOS está preparada para x86_64, no para %s.\n' "$(uname -m)" >&2
         exit 1
         ;;
 esac

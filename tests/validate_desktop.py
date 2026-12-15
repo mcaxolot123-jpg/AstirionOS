@@ -79,6 +79,8 @@ def main() -> int:
     try:
         manifest = package_lines(manifest_path)
         x86_packages = package_lines(x86_path)
+        live_manifest = package_lines(AIROOTFS / "usr/share/astirion/desktop-packages.txt")
+        check(manifest == live_manifest, "Live ISO protected package manifest differs from the installer manifest.")
         duplicates = sorted({name for name in manifest if manifest.count(name) > 1})
         duplicates.extend(sorted({name for name in x86_packages if x86_packages.count(name) > 1}))
         check(not duplicates, f"Duplicate package entries: {sorted(set(duplicates))}")
@@ -102,6 +104,7 @@ def main() -> int:
         "usr/local/bin/astirion-installer",
         "usr/local/bin/astirion-actions-service",
         "usr/share/astirion/control-center.css",
+        "usr/share/astirion/desktop-packages.txt",
         "usr/share/astirion/themes/graphite/waybar.css",
         "usr/share/astirion/themes/graphite/swaync.css",
         "usr/share/astirion/themes/carbon/waybar.css",

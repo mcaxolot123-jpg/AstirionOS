@@ -115,7 +115,7 @@ The local `org.astirion.Actions1` D-Bus service is a small allowlist for future 
 - Open the notification center.
 - Open Astirion Control Center.
 
-It does not accept shell commands, arbitrary executable paths, package-management commands or privileged system actions. No external AI model is connected in this branch. SERAPHIM itself is a future project stage, not an active background assistant.
+Each capability is disabled by default and must be enabled in the SERAPHIM page of the Control Center. The application-launch method is additionally restricted to Thunar and the Control Center; it cannot launch terminals, the App Center or the installer. The bridge does not accept shell commands, arbitrary executable paths, package-management commands or privileged system actions. No external AI model is connected in this branch. SERAPHIM itself is a future project stage, not an active background assistant.
 
 ## Build the development ISO
 

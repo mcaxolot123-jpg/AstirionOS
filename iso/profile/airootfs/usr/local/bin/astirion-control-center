@@ -633,7 +633,7 @@ class AstirionControlCenter(Gtk.Application):
     ) -> None:
         settings = self.load_settings()
         saved = settings.get("seraphim_permissions", [])
-        allowed = set(saved) if isinstance(saved, list) else set()
+        allowed = {item for item in saved if isinstance(item, str)} if isinstance(saved, list) else set()
         if checkbox.get_active():
             allowed.add(capability)
         else:

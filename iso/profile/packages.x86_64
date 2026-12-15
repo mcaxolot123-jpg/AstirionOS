@@ -128,6 +128,7 @@ xl2tpd
 zsh
 
 # AstirionOS desktop stack
+python
 bluez
 bluez-utils
 blueman

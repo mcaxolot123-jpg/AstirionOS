@@ -53,6 +53,7 @@ CAPABILITIES = [
     "OpenControlCenter",
 ]
 PERMISSIONS_FILE = Path.home() / ".config" / "astirion" / "seraphim-permissions.json"
+SAFE_APPLICATION_IDS = {"thunar.desktop", "astirion-control-center.desktop"}
 
 
 def load_permissions() -> set[str]:
@@ -133,7 +134,11 @@ class AstirionActionBroker:
             if method_name == "OpenApplication":
                 desktop_id = parameters.unpack()[0]
                 started = False
-                if "OpenApplication" in load_permissions() and isinstance(desktop_id, str) and len(desktop_id) <= 200:
+                if (
+                    "OpenApplication" in load_permissions()
+                    and isinstance(desktop_id, str)
+                    and desktop_id in SAFE_APPLICATION_IDS
+                ):
                     for app in Gio.AppInfo.get_all():
                         if app.should_show() and app.get_id() == desktop_id:
                             try:

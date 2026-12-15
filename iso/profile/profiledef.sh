@@ -29,4 +29,5 @@ file_permissions=(
   ["/usr/local/bin/astirion-app-center"]="0:0:755"
   ["/usr/local/bin/astirion-installer"]="0:0:755"
   ["/usr/local/bin/astirion-actions-service"]="0:0:755"
+  ["/usr/local/bin/astirion-apply-theme"]="0:0:755"
 )

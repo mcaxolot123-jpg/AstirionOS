@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+LIVE_USER="astirion"
+
+if ! id "$LIVE_USER" >/dev/null 2>&1; then
+    useradd --create-home --uid 1000 --user-group \
+        --groups wheel,audio,video,input,storage \
+        --shell /bin/bash "$LIVE_USER"
+fi
+
+# Credentials are intentionally limited to the disposable live ISO.
+# The installed system must create a new user and password in archinstall.
+printf '%s:%s\n' "$LIVE_USER" "$LIVE_USER" | chpasswd
+
+install -d -m 0750 -o root -g root /etc/sudoers.d
+printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$LIVE_USER" > /etc/sudoers.d/10-astirion-live
+chmod 0440 /etc/sudoers.d/10-astirion-live
+visudo --check --file=/etc/sudoers

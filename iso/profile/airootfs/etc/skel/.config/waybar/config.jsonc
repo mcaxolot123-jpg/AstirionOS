@@ -19,8 +19,10 @@
     "memory",
     "pulseaudio",
     "network",
+    "tray",
     "battery",
     "custom/notifications",
+    "custom/apps",
     "custom/control"
   ],
 
@@ -70,6 +72,17 @@
     "format-disconnected": "SIN RED",
     "tooltip": true,
     "on-click": "nm-connection-editor"
+  },
+
+  "tray": {
+    "icon-size": 16,
+    "spacing": 8
+  },
+
+  "custom/apps": {
+    "format": "APPS",
+    "tooltip": "Gestor de aplicaciones AstirionOS",
+    "on-click": "python /usr/local/bin/astirion-app-center"
   },
 
   "battery": {

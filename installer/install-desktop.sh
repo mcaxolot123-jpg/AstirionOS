@@ -56,12 +56,15 @@ for executable in \
     astirion-control-center \
     astirion-app-center \
     astirion-installer \
-    astirion-actions-service; do
+    astirion-actions-service \
+    astirion-apply-theme; do
     install -m 0755 "$PROFILE/airootfs/usr/local/bin/$executable" "/usr/local/bin/$executable"
 done
 
 install -d -m 0755 /usr/share/astirion
 install -m 0644 "$PROFILE/airootfs/usr/share/astirion/control-center.css" /usr/share/astirion/control-center.css
+install -d -m 0755 /usr/share/astirion/themes
+cp -a "$PROFILE/airootfs/usr/share/astirion/themes/." /usr/share/astirion/themes/
 install -m 0644 "$PACKAGES_FILE" /usr/share/astirion/desktop-packages.txt
 
 install -d -m 0755 /usr/share/applications

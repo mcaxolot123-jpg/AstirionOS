@@ -1,0 +1,524 @@
+#!/usr/bin/env python3
+"""AstirionOS Control Center — first desktop prototype.
+
+All system commands are invoked with argument arrays and short timeouts.
+Unavailable hardware tools are reported instead of crashing the interface.
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gdk, Gio, GLib, Gtk
+
+APP_ID = "org.astirion.ControlCenter"
+CSS_PATH = "/usr/share/astirion/control-center.css"
+
+
+def command_output(args: list[str], fallback: str = "") -> str:
+    try:
+        result = subprocess.run(
+            args,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        return result.stdout.strip() if result.returncode == 0 else fallback
+    except (OSError, subprocess.TimeoutExpired):
+        return fallback
+
+
+def run_command(args: list[str]) -> bool:
+    try:
+        subprocess.Popen(
+            args,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        return True
+    except OSError:
+        return False
+
+
+def read_memory() -> tuple[int, int]:
+    values: dict[str, int] = {}
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            key, value = line.split(":", 1)
+            if key in {"MemTotal", "MemAvailable"}:
+                values[key] = int(value.strip().split()[0])
+        total = values.get("MemTotal", 0)
+        available = values.get("MemAvailable", 0)
+        return max(total - available, 0), total
+    except (OSError, ValueError, IndexError):
+        return 0, 0
+
+
+def wifi_is_on() -> bool:
+    return command_output(["nmcli", "-t", "-f", "WIFI", "radio"]) == "enabled"
+
+
+def bluetooth_is_on() -> bool:
+    info = command_output(["bluetoothctl", "show"])
+    return bool(re.search(r"Powered:\s+yes", info, re.IGNORECASE))
+
+
+def current_volume() -> float:
+    output = command_output(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+    match = re.search(r"Volume:\s*([0-9.]+)", output)
+    return min(max(float(match.group(1)) * 100, 0), 100) if match else 35.0
+
+
+def current_brightness() -> float:
+    output = command_output(["brightnessctl", "-m"])
+    if output:
+        match = re.search(r"(\d+)%\s*$", output)
+        if match:
+            return float(match.group(1))
+    return 50.0
+
+
+class AstirionControlCenter(Gtk.Application):
+    def __init__(self) -> None:
+        super().__init__(
+            application_id=APP_ID,
+            flags=Gio.ApplicationFlags.FLAGS_NONE,
+        )
+        self.window: Gtk.ApplicationWindow | None = None
+        self.stack: Gtk.Stack | None = None
+        self.page_heading: Gtk.Label | None = None
+        self.memory_value: Gtk.Label | None = None
+        self.disk_value: Gtk.Label | None = None
+        self.load_value: Gtk.Label | None = None
+
+    def do_activate(self) -> None:
+        if self.window is not None:
+            self.window.present()
+            return
+
+        display = Gdk.Display.get_default()
+        if display is not None and Path(CSS_PATH).exists():
+            provider = Gtk.CssProvider()
+            provider.load_from_path(CSS_PATH)
+            Gtk.StyleContext.add_provider_for_display(
+                display,
+                provider,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+            )
+
+        self.window = Gtk.ApplicationWindow(application=self)
+        self.window.set_title("AstirionOS · Centro de control")
+        self.window.set_default_size(1020, 700)
+        self.window.set_size_request(820, 560)
+        self.window.add_css_class("astirion-window")
+
+        shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        shell.add_css_class("shell")
+        self.window.set_child(shell)
+
+        sidebar = self.build_sidebar()
+        shell.append(sidebar)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        content.add_css_class("content")
+        content.set_hexpand(True)
+        content.set_vexpand(True)
+        content.set_margin_top(26)
+        content.set_margin_bottom(24)
+        content.set_margin_start(28)
+        content.set_margin_end(28)
+        shell.append(content)
+
+        self.page_heading = Gtk.Label(label="Centro de control")
+        self.page_heading.set_xalign(0)
+        self.page_heading.add_css_class("page-heading")
+        content.append(self.page_heading)
+
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_duration(150)
+        self.stack.set_hexpand(True)
+        self.stack.set_vexpand(True)
+        content.append(self.stack)
+
+        self.stack.add_named(self.build_home_page(), "home")
+        self.stack.add_named(self.build_appearance_page(), "appearance")
+        self.stack.add_named(self.build_display_page(), "display")
+        self.stack.add_named(self.build_devices_page(), "devices")
+        self.stack.add_named(self.build_performance_page(), "performance")
+        self.stack.add_named(self.build_tools_page(), "tools")
+
+        self.window.present()
+        GLib.timeout_add_seconds(5, self.refresh_status)
+
+    def build_sidebar(self) -> Gtk.Widget:
+        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        sidebar.set_size_request(220, -1)
+        sidebar.add_css_class("sidebar")
+        sidebar.set_margin_top(23)
+        sidebar.set_margin_bottom(20)
+        sidebar.set_margin_start(16)
+        sidebar.set_margin_end(12)
+
+        brand = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        brand.set_margin_start(8)
+        brand.set_margin_bottom(26)
+        mark = Gtk.Label(label="A")
+        mark.add_css_class("brand-mark")
+        brand.append(mark)
+
+        brand_text = Gtk.Label(label="ASTIRION\nCONTROL")
+        brand_text.set_xalign(0)
+        brand_text.add_css_class("brand-name")
+        brand.append(brand_text)
+        sidebar.append(brand)
+
+        navigation = [
+            ("home", "Inicio"),
+            ("appearance", "Personalización"),
+            ("display", "Pantalla"),
+            ("devices", "Dispositivos"),
+            ("performance", "Rendimiento"),
+            ("tools", "Herramientas"),
+        ]
+        for page_name, label in navigation:
+            button = Gtk.Button(label=label)
+            button.add_css_class("nav-button")
+            if page_name == "home":
+                button.add_css_class("selected")
+            button.connect("clicked", self.on_navigation, page_name, label)
+            sidebar.append(button)
+
+        spacer = Gtk.Box()
+        spacer.set_vexpand(True)
+        sidebar.append(spacer)
+
+        footer = Gtk.Label(label="ASTIRIONOS · BETA")
+        footer.add_css_class("sidebar-footer")
+        footer.set_xalign(0)
+        footer.set_margin_start(9)
+        sidebar.append(footer)
+        return sidebar
+
+    def on_navigation(self, _button: Gtk.Button, page: str, title: str) -> None:
+        if self.stack is not None:
+            self.stack.set_visible_child_name(page)
+        if self.page_heading is not None:
+            self.page_heading.set_text(title)
+
+    @staticmethod
+    def section_title(text: str, subtitle: str = "") -> Gtk.Widget:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        title = Gtk.Label(label=text)
+        title.set_xalign(0)
+        title.add_css_class("section-title")
+        box.append(title)
+        if subtitle:
+            description = Gtk.Label(label=subtitle)
+            description.set_xalign(0)
+            description.set_wrap(True)
+            description.add_css_class("muted")
+            box.append(description)
+        return box
+
+    @staticmethod
+    def make_card(title: str, description: str = "") -> Gtk.Box:
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.add_css_class("settings-card")
+        heading = Gtk.Label(label=title)
+        heading.set_xalign(0)
+        heading.add_css_class("card-title")
+        card.append(heading)
+        if description:
+            body = Gtk.Label(label=description)
+            body.set_xalign(0)
+            body.set_wrap(True)
+            body.add_css_class("muted")
+            card.append(body)
+        return card
+
+    @staticmethod
+    def make_row(label: str, detail: str = "") -> Gtk.Box:
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        row.set_hexpand(True)
+        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        labels.set_hexpand(True)
+        heading = Gtk.Label(label=label)
+        heading.set_xalign(0)
+        heading.add_css_class("row-title")
+        labels.append(heading)
+        if detail:
+            info = Gtk.Label(label=detail)
+            info.set_xalign(0)
+            info.set_wrap(True)
+            info.add_css_class("muted")
+            labels.append(info)
+        row.append(labels)
+        return row
+
+    def build_home_page(self) -> Gtk.Widget:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        page.append(
+            self.section_title(
+                "Todo en un solo lugar",
+                "Ajustes rápidos del equipo y acceso a las herramientas principales.",
+            )
+        )
+
+        grid = Gtk.Grid()
+        grid.set_column_spacing(14)
+        grid.set_row_spacing(14)
+        grid.set_column_homogeneous(True)
+        page.append(grid)
+
+        network_card = self.make_card("Conectividad", "Activa o desactiva la conexión inalámbrica.")
+        wifi_row = self.make_row("Wi-Fi", "Administrado por NetworkManager")
+        wifi_switch = Gtk.Switch()
+        wifi_switch.set_valign(Gtk.Align.CENTER)
+        wifi_switch.set_active(wifi_is_on())
+        wifi_switch.connect("state-set", self.on_wifi_changed)
+        wifi_row.append(wifi_switch)
+        network_card.append(wifi_row)
+        grid.attach(network_card, 0, 0, 1, 1)
+
+        sound_card = self.make_card("Sonido", "Volumen de salida predeterminado.")
+        self.volume_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+        self.volume_scale.set_draw_value(True)
+        self.volume_scale.set_value(current_volume())
+        self.volume_scale.connect("value-changed", self.on_volume_changed)
+        sound_card.append(self.volume_scale)
+        grid.attach(sound_card, 1, 0, 1, 1)
+
+        brightness_card = self.make_card("Pantalla", "Brillo del panel, cuando el hardware lo permite.")
+        self.brightness_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+        self.brightness_scale.set_draw_value(True)
+        self.brightness_scale.set_value(current_brightness())
+        self.brightness_scale.connect("value-changed", self.on_brightness_changed)
+        brightness_card.append(self.brightness_scale)
+        grid.attach(brightness_card, 0, 1, 1, 1)
+
+        status_card = self.make_card("Estado del sistema", "Resumen actualizado del equipo.")
+        self.memory_value = Gtk.Label(label="Memoria: consultando…")
+        self.memory_value.set_xalign(0)
+        self.disk_value = Gtk.Label(label="Almacenamiento: consultando…")
+        self.disk_value.set_xalign(0)
+        self.load_value = Gtk.Label(label="Carga del sistema: consultando…")
+        self.load_value.set_xalign(0)
+        for item in (self.memory_value, self.disk_value, self.load_value):
+            item.add_css_class("status-line")
+            status_card.append(item)
+        grid.attach(status_card, 1, 1, 1, 1)
+
+        tools_card = self.make_card("Accesos rápidos", "Abre las aplicaciones del escritorio.")
+        quick = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for label, command in (
+            ("Archivos", ["thunar"]),
+            ("Terminal", ["foot"]),
+            ("Procesos", ["foot", "-e", "btop"]),
+        ):
+            button = Gtk.Button(label=label)
+            button.add_css_class("action-button")
+            button.connect("clicked", lambda _b, cmd=command: run_command(cmd))
+            quick.append(button)
+        tools_card.append(quick)
+        page.append(tools_card)
+
+        self.refresh_status()
+        return page
+
+    def build_appearance_page(self) -> Gtk.Widget:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        page.append(
+            self.section_title(
+                "Apariencia de AstirionOS",
+                "Una interfaz de cristal translúcido sobre superficies mate. Sin cromados ni brillo exagerado.",
+            )
+        )
+
+        glass = self.make_card("Liquid Glass · Suave", "Transparencia real, desenfoque moderado del fondo y bordes translúcidos.")
+        glass.append(self.make_row("Superficies", "Carbón y grafito mate"))
+        glass.append(self.make_row("Detalles", "Plata grisácea y rojo mate"))
+        glass.append(self.make_row("Desenfoque", "Kawase, con intensidad moderada"))
+        page.append(glass)
+
+        note = self.make_card("Personalización avanzada", "Los controles de temas, colores y efectos se conectarán aquí en la siguiente iteración.")
+        note.append(self.make_row("Tema actual", "Astirion Graphite"))
+        note.append(self.make_row("Acento", "Rojo mate"))
+        note.append(self.make_row("Modo", "Oscuro"))
+        page.append(note)
+        return page
+
+    def build_display_page(self) -> Gtk.Widget:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        page.append(
+            self.section_title(
+                "Pantallas",
+                "Información de las salidas detectadas y acceso a la configuración avanzada.",
+            )
+        )
+        card = self.make_card("Salidas detectadas")
+        details = command_output(["wlr-randr"], "No se pudo consultar wlr-randr.")
+        output = Gtk.Label(label=details or "No se detectaron salidas.")
+        output.set_xalign(0)
+        output.set_selectable(True)
+        output.set_wrap(True)
+        output.add_css_class("terminal-output")
+        card.append(output)
+        button = Gtk.Button(label="Abrir configuración de pantalla")
+        button.add_css_class("action-button")
+        button.set_halign(Gtk.Align.START)
+        button.connect("clicked", lambda _b: run_command(["wdisplays"]))
+        card.append(button)
+        page.append(card)
+        return page
+
+    def build_devices_page(self) -> Gtk.Widget:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        page.append(
+            self.section_title(
+                "Dispositivos y conexiones",
+                "Herramientas para administrar conexiones y periféricos.",
+            )
+        )
+
+        bluetooth_card = self.make_card("Bluetooth", "Conexión de dispositivos inalámbricos.")
+        row = self.make_row("Bluetooth", "Servicio BlueZ")
+        switch = Gtk.Switch()
+        switch.set_valign(Gtk.Align.CENTER)
+        switch.set_active(bluetooth_is_on())
+        switch.connect("state-set", self.on_bluetooth_changed)
+        row.append(switch)
+        bluetooth_card.append(row)
+        manager = Gtk.Button(label="Administrar dispositivos Bluetooth")
+        manager.add_css_class("action-button")
+        manager.set_halign(Gtk.Align.START)
+        manager.connect("clicked", lambda _b: run_command(["blueman-manager"]))
+        bluetooth_card.append(manager)
+        page.append(bluetooth_card)
+
+        network_card = self.make_card("Red", "Gestiona redes Wi-Fi y conexiones cableadas.")
+        network_card.append(self.make_row("NetworkManager", command_output(["nmcli", "general", "status"], "No disponible")))
+        editor = Gtk.Button(label="Abrir conexiones de red")
+        editor.add_css_class("action-button")
+        editor.set_halign(Gtk.Align.START)
+        editor.connect("clicked", lambda _b: run_command(["nm-connection-editor"]))
+        network_card.append(editor)
+        page.append(network_card)
+        return page
+
+    def build_performance_page(self) -> Gtk.Widget:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        page.append(
+            self.section_title(
+                "Rendimiento",
+                "Consulta los recursos del equipo y selecciona un perfil de energía.",
+            )
+        )
+
+        card = self.make_card("Perfil de energía", "El servicio power-profiles-daemon debe estar disponible.")
+        options = Gtk.DropDown.new_from_strings(["Equilibrado", "Ahorro de energía", "Rendimiento"])
+        options.set_selected(0)
+        options.connect("notify::selected", self.on_power_profile_changed)
+        card.append(options)
+        page.append(card)
+
+        process_card = self.make_card("Procesos", "Consulta el consumo de CPU y memoria en tiempo real.")
+        button = Gtk.Button(label="Abrir administrador de procesos")
+        button.add_css_class("action-button")
+        button.set_halign(Gtk.Align.START)
+        button.connect("clicked", lambda _b: run_command(["foot", "-e", "btop"]))
+        process_card.append(button)
+        page.append(process_card)
+        return page
+
+    def build_tools_page(self) -> Gtk.Widget:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        page.append(
+            self.section_title(
+                "Herramientas",
+                "Aplicaciones incluidas en la primera base del escritorio.",
+            )
+        )
+        entries = [
+            ("Explorador de archivos", "thunar", ["thunar"]),
+            ("Terminal", "foot", ["foot"]),
+            ("Gestor de aplicaciones", "wofi", ["wofi", "--show", "drun"]),
+            ("Administrador de procesos", "btop", ["foot", "-e", "btop"]),
+            ("Configuración de Wayfire", "wcm", ["wcm"]),
+            ("Mantenimiento", "Terminal de mantenimiento", ["foot", "-e", "bash"]),
+        ]
+        for title, detail, args in entries:
+            card = self.make_card(title, detail)
+            button = Gtk.Button(label="Abrir")
+            button.add_css_class("action-button")
+            button.set_halign(Gtk.Align.START)
+            button.connect("clicked", lambda _b, cmd=args: run_command(cmd))
+            card.append(button)
+            page.append(card)
+        return page
+
+    def on_wifi_changed(self, _switch: Gtk.Switch, state: bool) -> bool:
+        command_output(["nmcli", "radio", "wifi", "on" if state else "off"])
+        return False
+
+    def on_bluetooth_changed(self, _switch: Gtk.Switch, state: bool) -> bool:
+        command_output(["bluetoothctl", "power", "on" if state else "off"])
+        return False
+
+    def on_volume_changed(self, scale: Gtk.Scale) -> None:
+        value = int(round(scale.get_value()))
+        command_output(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{value}%"])
+
+    def on_brightness_changed(self, scale: Gtk.Scale) -> None:
+        value = int(round(scale.get_value()))
+        command_output(["brightnessctl", "set", f"{value}%"])
+
+    def on_power_profile_changed(self, dropdown: Gtk.DropDown, _param: object) -> None:
+        profiles = ["balanced", "power-saver", "performance"]
+        index = dropdown.get_selected()
+        if 0 <= index < len(profiles):
+            command_output(["powerprofilesctl", "set", profiles[index]])
+
+    def refresh_status(self) -> bool:
+        used, total = read_memory()
+        if self.memory_value is not None:
+            if total:
+                self.memory_value.set_text(
+                    f"Memoria: {used / 1024 / 1024:.1f} / {total / 1024 / 1024:.1f} GiB"
+                )
+            else:
+                self.memory_value.set_text("Memoria: no disponible")
+
+        if self.disk_value is not None:
+            try:
+                disk = shutil.disk_usage("/")
+                self.disk_value.set_text(
+                    f"Almacenamiento: {disk.used / 1024**3:.1f} / {disk.total / 1024**3:.1f} GiB"
+                )
+            except OSError:
+                self.disk_value.set_text("Almacenamiento: no disponible")
+
+        if self.load_value is not None:
+            try:
+                load = os.getloadavg()[0]
+                self.load_value.set_text(f"Carga del sistema: {load:.2f}")
+            except (AttributeError, OSError):
+                self.load_value.set_text("Carga del sistema: no disponible")
+        return True
+
+
+def main() -> int:
+    app = AstirionControlCenter()
+    return app.run(None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

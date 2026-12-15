@@ -24,6 +24,6 @@ SERAPHIM aparece como módulo futuro: no hay un agente de IA conectado en esta v
 
 ## Compilación
 
-Desde un host Arch Linux actualizado, instala `archiso` y ejecuta `mkarchiso` contra `iso/profile`. La primera ISO debe probarse en QEMU antes de instalarse en hardware real.
+Desde un host Arch Linux actualizado, instala `archiso` y ejecuta `./build-iso.sh`. El script eleva permisos con sudo, prepara las carpetas de trabajo y deja la ISO en `out/`. La primera ISO debe probarse en QEMU antes de instalarse en hardware real.
 
 Esta rama es una base de desarrollo. La ISO aún debe compilarse y probarse; la comprobación de sintaxis del script Python no sustituye una prueba de sesión gráfica completa.

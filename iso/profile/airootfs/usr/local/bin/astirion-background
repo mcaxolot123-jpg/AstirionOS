@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+WALLPAPER_FILE="$HOME/.config/astirion/wallpaper"
+if [[ -s "$WALLPAPER_FILE" ]]; then
+    WALLPAPER="$(<"$WALLPAPER_FILE")"
+    if [[ -f "$WALLPAPER" ]]; then
+        exec swaybg -i "$WALLPAPER" -m fill
+    fi
+fi
+
+exec swaybg -c '#191B1F'

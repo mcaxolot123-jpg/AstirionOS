@@ -1,0 +1,14 @@
+[Unit]
+Description=Create the AstirionOS disposable live-session account
+DefaultDependencies=no
+After=local-fs.target
+Before=greetd.service
+ConditionPathExists=/usr/local/bin/astirion-create-live-user
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/astirion-create-live-user
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

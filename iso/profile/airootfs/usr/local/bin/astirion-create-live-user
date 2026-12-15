@@ -3,6 +3,10 @@ set -Eeuo pipefail
 
 LIVE_USER="astirion"
 
+for group in wheel audio video; do
+    getent group "$group" >/dev/null 2>&1 || groupadd --system "$group"
+done
+
 if ! id "$LIVE_USER" >/dev/null 2>&1; then
     useradd --create-home --uid 1000 --user-group \
         --groups wheel,audio,video \

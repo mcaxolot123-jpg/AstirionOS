@@ -7,8 +7,10 @@ arbitrary commands, package operations, or administrator actions.
 """
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
+from pathlib import Path
 
 import gi
 
@@ -50,6 +52,18 @@ CAPABILITIES = [
     "ShowNotifications",
     "OpenControlCenter",
 ]
+PERMISSIONS_FILE = Path.home() / ".config" / "astirion" / "seraphim-permissions.json"
+
+
+def load_permissions() -> set[str]:
+    try:
+        data = json.loads(PERMISSIONS_FILE.read_text(encoding="utf-8"))
+        allowed = data.get("allowed", []) if isinstance(data, dict) else []
+        if isinstance(allowed, list):
+            return {item for item in allowed if isinstance(item, str) and item in CAPABILITIES}
+    except (OSError, json.JSONDecodeError):
+        pass
+    return set()
 
 
 def run_user_action(args: list[str], timeout: float = 4.0) -> bool:
@@ -112,13 +126,14 @@ class AstirionActionBroker:
     ) -> None:
         try:
             if method_name == "GetCapabilities":
-                invocation.return_value(GLib.Variant("(as)", (CAPABILITIES,)))
+                allowed = sorted(load_permissions())
+                invocation.return_value(GLib.Variant("(as)", (allowed,)))
                 return
 
             if method_name == "OpenApplication":
                 desktop_id = parameters.unpack()[0]
                 started = False
-                if isinstance(desktop_id, str) and len(desktop_id) <= 200:
+                if "OpenApplication" in load_permissions() and isinstance(desktop_id, str) and len(desktop_id) <= 200:
                     for app in Gio.AppInfo.get_all():
                         if app.should_show() and app.get_id() == desktop_id:
                             try:
@@ -131,7 +146,7 @@ class AstirionActionBroker:
 
             if method_name == "SetVolume":
                 level = float(parameters.unpack()[0])
-                if not 0.0 <= level <= 1.0:
+                if not 0.0 <= level <= 1.0 or "SetVolume" not in load_permissions():
                     invocation.return_value(GLib.Variant("(b)", (False,)))
                     return
                 changed = run_user_action([
@@ -139,14 +154,15 @@ class AstirionActionBroker:
                     "set-volume",
                     "@DEFAULT_AUDIO_SINK@",
                     f"{level:.2f}",
-                    "--limit",
-                    "1.0",
                 ])
                 invocation.return_value(GLib.Variant("(b)", (changed,)))
                 return
 
             if method_name == "SetWifiEnabled":
                 enabled = bool(parameters.unpack()[0])
+                if "SetWifiEnabled" not in load_permissions():
+                    invocation.return_value(GLib.Variant("(b)", (False,)))
+                    return
                 changed = run_user_action([
                     "nmcli",
                     "radio",
@@ -157,11 +173,17 @@ class AstirionActionBroker:
                 return
 
             if method_name == "ShowNotifications":
-                shown = run_user_action(["swaync-client", "-t", "-sw"])
+                shown = (
+                    "ShowNotifications" in load_permissions()
+                    and run_user_action(["swaync-client", "-t", "-sw"])
+                )
                 invocation.return_value(GLib.Variant("(b)", (shown,)))
                 return
 
             if method_name == "OpenControlCenter":
+                if "OpenControlCenter" not in load_permissions():
+                    invocation.return_value(GLib.Variant("(b)", (False,)))
+                    return
                 try:
                     subprocess.Popen(
                         ["python", "/usr/local/bin/astirion-control-center"],

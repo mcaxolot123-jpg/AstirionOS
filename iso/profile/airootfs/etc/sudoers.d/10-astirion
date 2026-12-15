@@ -1,0 +1,2 @@
+# Passwordless administration is limited to the disposable live ISO session.
+%wheel ALL=(ALL:ALL) NOPASSWD: ALL

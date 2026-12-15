@@ -1,0 +1,77 @@
+* {
+  font-family: "Noto Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 0;
+}
+
+window#waybar {
+  background: rgba(25, 27, 31, 0.82);
+  color: #E7E8EA;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 15px;
+}
+
+#custom-brand,
+#workspaces,
+#taskbar,
+#clock,
+#network,
+#pulseaudio,
+#cpu,
+#memory,
+#tray,
+#custom-control {
+  background: rgba(255, 255, 255, 0.035);
+  color: #D9DBDE;
+  border: 1px solid rgba(255, 255, 255, 0.045);
+  border-radius: 10px;
+  padding: 0 12px;
+  margin: 6px 2px;
+}
+
+#custom-brand {
+  color: #F0F1F2;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+#workspaces button {
+  color: #92969D;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 9px;
+  margin: 4px 2px;
+  box-shadow: none;
+}
+
+#workspaces button.active {
+  color: #FFFFFF;
+  background: rgba(197, 44, 58, 0.20);
+  border: 1px solid rgba(197, 44, 58, 0.28);
+}
+
+#workspaces button:hover,
+#taskbar button:hover,
+#custom-control:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+#custom-control {
+  color: #F0DADC;
+  border-color: rgba(197, 44, 58, 0.24);
+  background: rgba(197, 44, 58, 0.12);
+}
+
+#cpu, #memory { color: #B9BDC2; }
+#network.disconnected { color: #D77C84; }
+#pulseaudio.muted { color: #92969D; }
+
+tooltip {
+  background: rgba(29, 31, 35, 0.96);
+  color: #ECEDEF;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+}

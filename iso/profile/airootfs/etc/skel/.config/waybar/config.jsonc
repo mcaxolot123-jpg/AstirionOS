@@ -1,0 +1,56 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 48,
+  "spacing": 8,
+  "margin-top": 8,
+  "margin-left": 12,
+  "margin-right": 12,
+  "modules-left": ["custom/brand", "wlr/workspaces", "wlr/taskbar"],
+  "modules-center": ["clock"],
+  "modules-right": ["network", "pulseaudio", "cpu", "memory", "battery", "tray", "custom/control"],
+
+  "custom/brand": {
+    "format": "  ASTIRION <span color='#C52C3A'>OS</span>  ",
+    "tooltip": false,
+    "on-click": "wofi --show drun"
+  },
+  "wlr/workspaces": {
+    "format": "{name}",
+    "on-click": "activate",
+    "sort-by-number": true
+  },
+  "wlr/taskbar": {
+    "format": "{icon}",
+    "icon-size": 18,
+    "tooltip-format": "{title}",
+    "on-click": "activate",
+    "ignore-list": []
+  },
+  "clock": {
+    "format": "{:%a %d %b  ·  %H:%M}",
+    "tooltip-format": "{:%A, %d de %B de %Y}"
+  },
+  "network": {
+    "format-wifi": "Wi-Fi · {essid}",
+    "format-ethernet": "Ethernet · Conectado",
+    "format-disconnected": "Sin red",
+    "tooltip-format": "{ifname}: {ipaddr}"
+  },
+  "pulseaudio": {
+    "format": "Audio · {volume}%",
+    "format-muted": "Audio · Silencio",
+    "on-click": "pavucontrol",
+    "on-scroll-up": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"
+  },
+  "cpu": {"format": "CPU · {usage}%", "interval": 3},
+  "memory": {"format": "RAM · {percentage}%", "interval": 5},
+  "battery": {"format": "Batería · {capacity}%", "format-charging": "Cargando · {capacity}%", "format-full": "Batería · 100%", "interval": 30},
+  "tray": {"spacing": 8},
+  "custom/control": {
+    "format": "Control",
+    "tooltip": "Abrir Centro de Control de AstirionOS",
+    "on-click": "astirion-control-center"
+  }
+}

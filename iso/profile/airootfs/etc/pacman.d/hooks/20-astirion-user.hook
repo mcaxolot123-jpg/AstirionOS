@@ -1,0 +1,14 @@
+# remove from airootfs!
+# Create the unprivileged live-session account while building the ISO.
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = base
+
+[Action]
+Description = Creating the AstirionOS live-session user...
+When = PostTransaction
+Depends = shadow
+Exec = /usr/bin/useradd --create-home --user-group --groups wheel,video,audio,storage --shell /bin/bash astirion

@@ -1,0 +1,87 @@
+* {
+  font-family: "Noto Sans", sans-serif;
+  color: #E7E8EA;
+}
+
+window,
+.app-shell {
+  background-color: rgba(23, 25, 29, 0.86);
+}
+
+.sidebar {
+  background-color: rgba(29, 31, 35, 0.82);
+  border-right: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.sidebar-subtitle,
+.sidebar-footer {
+  color: #858A92;
+  font-size: 10px;
+}
+
+.nav-button {
+  min-height: 42px;
+  padding: 0 13px;
+  text-align: left;
+  background: transparent;
+  color: #A5A8AC;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.nav-button:hover {
+  background: rgba(255, 255, 255, 0.045);
+  color: #F0F1F2;
+}
+
+.nav-button.selected {
+  background: rgba(197, 44, 58, 0.15);
+  color: #FFFFFF;
+  border: 1px solid rgba(197, 44, 58, 0.20);
+}
+
+.content-area {
+  padding: 22px 26px 24px;
+}
+
+.top-header {
+  min-height: 42px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.header-title { font-size: 13px; font-weight: 700; }
+.status-pill {
+  color: #D8A0A5;
+  background: rgba(197, 44, 58, 0.13);
+  border: 1px solid rgba(197, 44, 58, 0.20);
+  border-radius: 20px;
+  padding: 6px 10px;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.page-title { font-size: 26px; font-weight: 750; color: #F0F1F2; }
+.page-subtitle { color: #92969D; font-size: 12px; }
+
+.glass-card {
+  background: rgba(43, 46, 52, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 16px;
+  padding: 18px;
+  min-width: 220px;
+}
+
+.card-title { color: #F0F1F2; font-size: 14px; font-weight: 700; }
+.card-description { color: #A5A8AC; font-size: 11px; line-height: 1.5; }
+.metric-value { color: #D8DADD; font-size: 12px; }
+
+.action-button {
+  color: #F3E8E9;
+  background-color: rgba(197, 44, 58, 0.18);
+  border: 1px solid rgba(197, 44, 58, 0.30);
+  border-radius: 9px;
+  padding: 8px 12px;
+}
+
+.action-button:hover { background-color: rgba(197, 44, 58, 0.28); }

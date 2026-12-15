@@ -9,7 +9,6 @@
 
   "modules-left": [
     "custom/launcher",
-    "ext/workspaces",
     "wlr/taskbar"
   ],
   "modules-center": [
@@ -29,16 +28,6 @@
     "format": "ASTIRION",
     "tooltip": false,
     "on-click": "wofi --show drun"
-  },
-
-  "ext/workspaces": {
-    "format": "{icon}",
-    "format-icons": {
-      "active": "●",
-      "default": "○"
-    },
-    "sort-by-id": true,
-    "on-click": "activate"
   },
 
   "wlr/taskbar": {

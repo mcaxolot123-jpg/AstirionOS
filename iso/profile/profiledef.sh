@@ -22,4 +22,11 @@ file_permissions=(
   ["/usr/local/bin/choose-mirror"]="0:0:755"
   ["/usr/local/bin/Installation_guide"]="0:0:755"
   ["/usr/local/bin/livecd-sound"]="0:0:755"
+  ["/usr/local/bin/astirion-create-live-user"]="0:0:755"
+  ["/usr/local/bin/astirion-session"]="0:0:755"
+  ["/usr/local/bin/astirion-background"]="0:0:755"
+  ["/usr/local/bin/astirion-control-center"]="0:0:755"
+  ["/usr/local/bin/astirion-app-center"]="0:0:755"
+  ["/usr/local/bin/astirion-installer"]="0:0:755"
+  ["/usr/local/bin/astirion-actions-service"]="0:0:755"
 )

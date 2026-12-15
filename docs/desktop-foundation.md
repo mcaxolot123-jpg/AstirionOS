@@ -39,3 +39,26 @@ The default user configuration is placed under `/etc/skel/.config`. The ISO buil
 The first graphical desktop foundation is in place. The Control Center prototype includes initial controls for Wi-Fi, audio, brightness, Bluetooth, display information, power profiles, resource status and quick-launch tools.
 
 The live-session integration is configured through greetd and an ArchISO pacman hook that creates the temporary user. The ISO still needs to be built and tested in QEMU before this branch can be called boot-validated. The installer profile and persistent installed-system setup remain future stages.
+
+## Build the development ISO
+
+Build on an Arch Linux or Arch-based system, from the development branch:
+
+```bash
+sudo pacman -S --needed git archiso
+git clone https://github.com/mcaxolot123-jpg/AstirionOS.git
+cd AstirionOS
+git fetch origin feature/astirion-liquid-glass-desktop
+git switch feature/astirion-liquid-glass-desktop
+bash iso/build-astirion.sh
+```
+
+The build script uses the profile matching the host architecture. The generated ISO is written to `out/`; ArchISO's working files are written to `work/`. Both directories are ignored by Git.
+
+Do not install this image on a main machine yet. First boot it in QEMU and verify the login/session, taskbar, notifications, audio, networking, brightness, and Control Center. No successful ISO build or QEMU boot is claimed by this repository change.
+
+## Known limitations
+
+- The taskbar lists open windows using Wayfire's foreign-toplevel protocol. Wayfire does not currently expose the `ext-workspace-v1` protocol used by Waybar's generic workspace module, so workspace navigation is provided by Wayfire shortcuts instead.
+- The Control Center is an early functional prototype; theme editing, device details, process controls and maintenance actions need more implementation and testing.
+- This branch is a live ISO desktop foundation, not yet a full installed-system installer or updater.

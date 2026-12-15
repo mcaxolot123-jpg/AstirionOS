@@ -68,6 +68,9 @@ jobs:
             archlinux:latest \
             bash -lc 'pacman -Syu --noconfirm archiso && bash iso/build-astirion.sh'
 
+      - name: Restore runner ownership of build output
+        run: sudo chown -R "$(id -u):$(id -g)" out
+
       - name: Install QEMU for a diskless guest boot test
         run: |
           sudo apt-get update

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AstirionOS App Center
+GenericName=Software Manager
+Comment=Busca e administra aplicaciones de los repositorios de Arch Linux
+Exec=python /usr/local/bin/astirion-app-center
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+StartupNotify=true

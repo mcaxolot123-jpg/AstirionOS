@@ -1,0 +1,109 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 42,
+  "margin-top": 9,
+  "margin-left": 12,
+  "margin-right": 12,
+  "spacing": 7,
+
+  "modules-left": [
+    "custom/launcher",
+    "ext/workspaces",
+    "wlr/taskbar"
+  ],
+  "modules-center": [
+    "clock"
+  ],
+  "modules-right": [
+    "cpu",
+    "memory",
+    "pulseaudio",
+    "network",
+    "battery",
+    "custom/notifications",
+    "custom/control"
+  ],
+
+  "custom/launcher": {
+    "format": "ASTIRION",
+    "tooltip": false,
+    "on-click": "wofi --show drun"
+  },
+
+  "ext/workspaces": {
+    "format": "{icon}",
+    "format-icons": {
+      "active": "●",
+      "default": "○"
+    },
+    "sort-by-id": true,
+    "on-click": "activate"
+  },
+
+  "wlr/taskbar": {
+    "format": "{title}",
+    "icon-size": 16,
+    "tooltip-format": "{title}",
+    "on-click": "activate",
+    "on-click-middle": "close",
+    "ignore-list": []
+  },
+
+  "clock": {
+    "format": "{:%a %d %b  %H:%M}",
+    "tooltip-format": "{:%A, %d de %B de %Y}"
+  },
+
+  "cpu": {
+    "format": "CPU {usage}%",
+    "interval": 3,
+    "tooltip": false
+  },
+
+  "memory": {
+    "format": "RAM {percentage}%",
+    "interval": 5,
+    "tooltip": false
+  },
+
+  "pulseaudio": {
+    "format": "VOL {volume}%",
+    "format-muted": "VOL silenciado",
+    "on-click": "pavucontrol",
+    "scroll-step": 2,
+    "tooltip": false
+  },
+
+  "network": {
+    "format-wifi": "WIFI {essid}",
+    "format-ethernet": "LAN",
+    "format-disconnected": "SIN RED",
+    "tooltip": true,
+    "on-click": "nm-connection-editor"
+  },
+
+  "battery": {
+    "format": "BAT {capacity}%",
+    "format-charging": "CARGANDO {capacity}%",
+    "format-warning": "BAT {capacity}%",
+    "states": {
+      "warning": 25,
+      "critical": 10
+    },
+    "interval": 30,
+    "tooltip": false
+  },
+
+  "custom/notifications": {
+    "format": "AVISOS",
+    "tooltip": "Centro de notificaciones",
+    "on-click": "swaync-client -t -sw"
+  },
+
+  "custom/control": {
+    "format": "AJUSTES",
+    "tooltip": "Centro de control de AstirionOS",
+    "on-click": "astirion-control-center"
+  }
+}

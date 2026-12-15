@@ -116,7 +116,7 @@ def main() -> int:
         command = [
             qemu,
             "-name", "AstirionOS-QEMU-Smoke",
-            "-machine", "q35",
+            "-machine", "pc",
             "-accel", acceleration,
             "-cpu", cpu,
             "-m", "3072",
@@ -176,8 +176,11 @@ done
 
 echo '== user audio processes =='
 for process in pipewire wireplumber pipewire-pulse; do
-    pgrep -u astirion -a -x "$process" || true
+    pgrep -u astirion -a -x "$process"
 done
+
+echo '== Wayland socket =='
+find /run/user/1000 -maxdepth 1 -type s -name 'wayland-*' -print -quit | grep -q .
 
 echo '== Astirion desktop files =='
 for file in \

@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 import gi
 
@@ -19,6 +20,24 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 APP_ID = "org.astirion.AppCenter"
 PACKAGE_RE = re.compile(r"^[A-Za-z0-9@+_.-]+$")
 SEARCH_RE = re.compile(r"^[A-Za-z0-9@+_. -]{1,64}$")
+def load_protected_packages() -> set[str]:
+    protected = {
+        "archinstall", "base", "filesystem", "glibc", "grub", "greetd",
+        "greetd-agreety", "gtk4", "linux", "mkinitcpio", "networkmanager",
+        "pacman", "pipewire", "python", "python-gobject", "sudo", "systemd",
+        "waybar", "wayfire", "wireplumber", "swaync", "astirionos",
+    }
+    manifest = Path("/usr/share/astirion/desktop-packages.txt")
+    try:
+        for line in manifest.read_text(encoding="utf-8").splitlines():
+            package = line.strip()
+            if PACKAGE_RE.fullmatch(package):
+                protected.add(package)
+    except OSError:
+        pass
+    return protected
+
+
 PROTECTED_PACKAGES = {
     "archinstall", "base", "filesystem", "glibc", "grub", "greetd",
     "greetd-agreety", "gtk4", "linux", "mkinitcpio", "networkmanager",
@@ -312,7 +331,7 @@ class AstirionAppCenter(Gtk.Application):
 
             filename = app.get_filename() if hasattr(app, "get_filename") else None
             package = find_package_owner(filename) if filename else None
-            if package and package not in PROTECTED_PACKAGES:
+            if package and package not in load_protected_packages():
                 remove = Gtk.Button(label="Desinstalar")
                 remove.add_css_class("action-button")
                 remove.connect("clicked", self.on_remove_package, package)
@@ -334,7 +353,7 @@ class AstirionAppCenter(Gtk.Application):
         self.launch_package_command(["sudo", "pacman", "-S", "--needed", "--", package])
 
     def on_remove_package(self, _button: Gtk.Button, package: str) -> None:
-        if not PACKAGE_RE.fullmatch(package) or package in PROTECTED_PACKAGES:
+        if not PACKAGE_RE.fullmatch(package) or package in load_protected_packages():
             self.set_status("Este paquete está protegido.")
             return
         self.launch_package_command(["sudo", "pacman", "-Rns", "--", package])

@@ -77,13 +77,20 @@ jobs:
         run: |
           python iso/test-astirion-boot.py out/*.iso --timeout 300
 
-      - name: Upload development ISO and boot report
+      - name: Upload QEMU boot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: astirionos-qemu-boot-diagnostics
+          path: out/qemu-smoke/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload development ISO
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: astirionos-x86_64-development-iso
-          path: |
-            out/*.iso
-            out/qemu-smoke/boot-report.txt
-            out/qemu-smoke/qemu.log
+          path: out/*.iso
           if-no-files-found: error
           retention-days: 7

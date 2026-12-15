@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AstirionOS Installer
+GenericName=System Installer
+Comment=Asistente para instalar AstirionOS sobre Arch Linux
+Exec=python /usr/local/bin/astirion-installer
+Icon=system-software-install
+Terminal=false
+Categories=System;
+StartupNotify=true

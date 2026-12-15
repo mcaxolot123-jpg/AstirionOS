@@ -1,0 +1,7 @@
+[terminal]
+vt = 1
+switch = true
+
+[default_session]
+command = "agreety --cmd 'sh /usr/local/bin/astirion-session'"
+user = "greeter"

@@ -1,0 +1,132 @@
+/* ASTIRIONOS — MATTE GLASS
+   Glass comes from background transparency + compositor blur.
+   No chrome gradients, neon glow or metallic shine. */
+
+* {
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+window#waybar {
+    background: transparent;
+    color: #e5e6e8;
+}
+
+window#waybar > box {
+    background: rgba(25, 27, 31, 0.84);
+    border: 1px solid rgba(224, 227, 232, 0.11);
+    border-radius: 14px;
+    padding: 0 8px;
+    box-shadow: 0 7px 22px rgba(0, 0, 0, 0.20);
+}
+
+.modules-left,
+.modules-center,
+.modules-right {
+    margin: 0 3px;
+}
+
+#custom-launcher {
+    color: #f0f0f1;
+    background: rgba(150, 48, 57, 0.82);
+    border-radius: 9px;
+    padding: 0 14px;
+    margin: 5px 7px 5px 1px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+}
+
+#workspaces {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.055);
+    border-radius: 9px;
+    margin: 5px 4px;
+    padding: 0 4px;
+}
+
+#workspaces button {
+    color: #858990;
+    background: transparent;
+    border-radius: 7px;
+    padding: 0 9px;
+    margin: 3px 1px;
+    transition: background 140ms ease, color 140ms ease;
+}
+
+#workspaces button.active {
+    color: #f1f1f2;
+    background: rgba(174, 57, 66, 0.72);
+}
+
+#workspaces button:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+#taskbar {
+    margin: 5px 5px;
+}
+
+#taskbar button {
+    color: #c9cbd0;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.055);
+    border-radius: 8px;
+    padding: 0 9px;
+    margin: 0 2px;
+}
+
+#clock {
+    color: #e1e2e4;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 9px;
+    padding: 0 13px;
+    font-weight: 600;
+}
+
+#cpu,
+#memory,
+#pulseaudio,
+#network,
+#battery,
+#custom-notifications,
+#custom-control {
+    color: #c7c9cd;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.055);
+    border-radius: 8px;
+    padding: 0 10px;
+    margin: 5px 2px;
+}
+
+#custom-notifications,
+#custom-control {
+    color: #e4e5e7;
+    background: rgba(255, 255, 255, 0.075);
+}
+
+#custom-control {
+    color: #f0dfe1;
+    background: rgba(137, 48, 57, 0.42);
+    border-color: rgba(180, 85, 94, 0.22);
+}
+
+#battery.warning {
+    color: #d7b77b;
+}
+
+#battery.critical {
+    color: #e08086;
+}
+
+tooltip {
+    color: #e7e8ea;
+    background: rgba(25, 27, 31, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9px;
+}

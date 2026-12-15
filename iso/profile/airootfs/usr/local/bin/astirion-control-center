@@ -147,7 +147,13 @@ class AstirionControlCenter(Gtk.Application):
         self.stack.set_transition_duration(150)
         self.stack.set_hexpand(True)
         self.stack.set_vexpand(True)
-        content.append(self.stack)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_hexpand(True)
+        scroller.set_vexpand(True)
+        scroller.set_child(self.stack)
+        content.append(scroller)
 
         self.stack.add_named(self.build_home_page(), "home")
         self.stack.add_named(self.build_appearance_page(), "appearance")

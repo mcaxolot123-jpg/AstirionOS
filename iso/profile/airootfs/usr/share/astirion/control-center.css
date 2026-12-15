@@ -6,13 +6,13 @@ window.astirion-window {
 }
 
 .shell {
-    background-color: rgba(23, 25, 29, 0.92);
+    background-color: rgba(23, 25, 29, 0.86);
     border: 1px solid rgba(225, 228, 232, 0.12);
     border-radius: 22px;
 }
 
 .sidebar {
-    background-color: rgba(14, 16, 19, 0.52);
+    background-color: rgba(14, 16, 19, 0.60);
     border-right: 1px solid rgba(225, 228, 232, 0.08);
     border-top-left-radius: 22px;
     border-bottom-left-radius: 22px;
@@ -83,7 +83,7 @@ window.astirion-window {
 
 .settings-card {
     color: #e5e6e8;
-    background-color: rgba(43, 46, 52, 0.73);
+    background-color: rgba(43, 46, 52, 0.68);
     border: 1px solid rgba(225, 228, 232, 0.085);
     border-radius: 15px;
     padding: 17px;

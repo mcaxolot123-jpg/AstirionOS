@@ -1,5 +1,5 @@
 /* ASTIRION CARBON — monochrome matte silver */
-#custom-launcher { background-color: rgba(87, 91, 98, 0.88); color: #f4f5f6; }
-#workspaces button.active { background-color: rgba(99, 104, 112, 0.82); color: #ffffff; }
-#custom-control { background-color: rgba(98, 103, 111, 0.48); color: #f0f1f2; border-color: rgba(194, 198, 204, 0.20); }
-#custom-notifications { background-color: rgba(255, 255, 255, 0.09); color: #eceef0; }
+window#waybar #custom-launcher { background-color: rgba(87, 91, 98, 0.88); color: #f4f5f6; }
+window#waybar #workspaces button.active { background-color: rgba(99, 104, 112, 0.82); color: #ffffff; }
+window#waybar #custom-control { background-color: rgba(98, 103, 111, 0.48); color: #f0f1f2; border-color: rgba(194, 198, 204, 0.20); }
+window#waybar #custom-notifications { background-color: rgba(255, 255, 255, 0.09); color: #eceef0; }

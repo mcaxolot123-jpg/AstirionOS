@@ -46,3 +46,5 @@ xdg-desktop-portal-wlr
 greetd
 greetd-agreety
 sudo
+archinstall
+nm-connection-editor

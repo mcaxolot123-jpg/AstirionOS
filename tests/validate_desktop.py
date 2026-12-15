@@ -89,12 +89,12 @@ def main() -> int:
         check(not invalid, f"Invalid package names: {invalid}")
         missing = sorted(set(manifest) - set(x86_packages))
         check(not missing, f"Desktop packages missing from x86_64 ISO profile: {missing}")
+        check("qemu-guest-agent" in x86_packages, "QEMU Guest Agent is missing from the x86_64 ISO package list.")
     except OSError as error:
         ERRORS.append(f"Package manifests: {error}")
 
     required_files = [
         "etc/systemd/system/multi-user.target.wants/astirion-live-user.service",
-        "etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service",
         "usr/lib/systemd/system/astirion-live-user.service",
         "usr/local/bin/astirion-create-live-user",
         "usr/local/bin/astirion-session",
@@ -121,6 +121,20 @@ def main() -> int:
     for relative in required_files:
         check((AIROOTFS / relative).exists() or (AIROOTFS / relative).is_symlink(),
               f"Missing required desktop file: {relative}")
+
+    live_user_helper = AIROOTFS / "usr/local/bin/astirion-create-live-user"
+    try:
+        helper_source = live_user_helper.read_text(encoding="utf-8")
+        check(
+            "/dev/virtio-ports/org.qemu.guest_agent.0" in helper_source,
+            "Live user helper must detect the QEMU Guest Agent virtio port.",
+        )
+        check(
+            "systemctl start qemu-guest-agent.service" in helper_source,
+            "Live user helper must start QEMU Guest Agent only when the virtio port exists.",
+        )
+    except OSError as error:
+        ERRORS.append(f"QEMU Guest Agent setup: {error}")
 
     qemu_test = ROOT / "iso/test-astirion-boot.py"
     try:

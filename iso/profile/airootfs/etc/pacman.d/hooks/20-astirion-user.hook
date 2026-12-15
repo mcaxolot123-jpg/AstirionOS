@@ -1,0 +1,13 @@
+# remove from airootfs!
+# Create a normal live-session account when the base package is installed.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = base
+
+[Action]
+Description = Creating AstirionOS live user...
+When = PostTransaction
+Depends = shadow
+Exec = /usr/bin/useradd --uid 1000 --groups wheel,audio,video,input,storage --password '' --shell /bin/bash --create-home astirion

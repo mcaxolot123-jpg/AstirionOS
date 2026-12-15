@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Headless QEMU boot smoke test for the AstirionOS live ISO.
+"""QEMU live-boot smoke test with a desktop screenshot for AstirionOS.
 
-A QEMU Guest Agent channel is used to inspect the guest after boot. No
-virtual hard disk is attached, so this test cannot alter host storage.
+The QEMU Guest Agent inspects the guest and the HMP monitor captures the
+framebuffer. No virtual hard disk is attached, so host storage is untouched.
 """
 from __future__ import annotations
 
@@ -85,6 +85,47 @@ def wait_for_agent(sock_path: Path, process: subprocess.Popen, log_path: Path, t
     raise TimeoutError(f"Guest Agent did not become ready: {last_error}\n{details}")
 
 
+def capture_screenshot(monitor_path: Path, screenshot_path: Path, timeout: int = 30) -> None:
+    """Ask QEMU's human monitor to save the current virtual display as PNG."""
+    connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    connection.settimeout(2)
+    deadline = time.monotonic() + timeout
+
+    while True:
+        try:
+            connection.connect(str(monitor_path))
+            break
+        except OSError:
+            if time.monotonic() >= deadline:
+                connection.close()
+                raise TimeoutError("QEMU monitor did not become available")
+            time.sleep(0.25)
+
+    def read_prompt() -> bytes:
+        data = bytearray()
+        prompt_deadline = time.monotonic() + 10
+        while b"(qemu)" not in data:
+            if time.monotonic() >= prompt_deadline:
+                raise TimeoutError("Timed out waiting for the QEMU monitor prompt")
+            chunk = connection.recv(4096)
+            if not chunk:
+                raise RuntimeError("QEMU monitor disconnected")
+            data.extend(chunk)
+        return bytes(data)
+
+    try:
+        read_prompt()
+        connection.sendall(f"screendump {screenshot_path}\\n".encode("utf-8"))
+        response = read_prompt()
+        if b"error" in response.lower() or b"unknown command" in response.lower():
+            raise RuntimeError(f"QEMU screendump failed: {response.decode('utf-8', 'replace')}")
+    finally:
+        connection.close()
+
+    if not screenshot_path.is_file() or screenshot_path.stat().st_size == 0:
+        raise RuntimeError("QEMU did not create the desktop screenshot")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("iso", type=Path)
@@ -105,10 +146,12 @@ def main() -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     report_path = args.output_dir / "boot-report.txt"
     qemu_log = args.output_dir / "qemu.log"
+    screenshot_path = (args.output_dir / "astirion-desktop.png").resolve()
 
     with tempfile.TemporaryDirectory(prefix="astirion-qemu-") as temporary:
         temp = Path(temporary)
         agent_socket = temp / "qga.sock"
+        monitor_socket = temp / "monitor.sock"
         use_kvm = Path("/dev/kvm").exists() and os.access("/dev/kvm", os.R_OK | os.W_OK)
         acceleration = "kvm" if use_kvm else "tcg,thread=multi"
         cpu = "host" if use_kvm else "max"
@@ -130,7 +173,7 @@ def main() -> int:
             "-device", "virtio-serial-pci",
             "-chardev", f"socket,path={agent_socket},server=on,wait=off,id=qga0",
             "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
-            "-monitor", "none",
+            "-monitor", f"unix:{monitor_socket},server=on,wait=off",
             "-serial", f"file:{qemu_log}",
             "-no-reboot",
         ]
@@ -195,6 +238,8 @@ for file in \
 done
 """
             exit_code, stdout, stderr = guest_exec(connection, reader, command, timeout=180)
+            capture_screenshot(monitor_socket, screenshot_path)
+            print(f"Desktop screenshot: {screenshot_path}")
             report = (
                 "AstirionOS QEMU live boot smoke test\n"
                 f"ISO: {iso.name}\n"

@@ -96,17 +96,17 @@ def ppm_to_png(source: Path, destination: Path) -> None:
 
     while len(tokens) < 4:
         while cursor < len(data):
-            if data[cursor] in b" \\t\\r\\n":
+            if data[cursor] in b" \t\r\n":
                 cursor += 1
             elif data[cursor:cursor + 1] == b"#":
-                newline = data.find(b"\\n", cursor)
+                newline = data.find(b"\n", cursor)
                 if newline < 0:
                     raise RuntimeError("Invalid PPM comment")
                 cursor = newline + 1
             else:
                 break
         start = cursor
-        while cursor < len(data) and data[cursor] not in b" \\t\\r\\n":
+        while cursor < len(data) and data[cursor] not in b" \t\r\n":
             cursor += 1
         if start == cursor:
             raise RuntimeError("Incomplete PPM header")
@@ -118,9 +118,9 @@ def ppm_to_png(source: Path, destination: Path) -> None:
 
     width = int(width_token)
     height = int(height_token)
-    if data[cursor:cursor + 2] == b"\\r\\n":
+    if data[cursor:cursor + 2] == b"\r\n":
         cursor += 2
-    elif cursor < len(data) and data[cursor] in b" \\t\\r\\n":
+    elif cursor < len(data) and data[cursor] in b" \t\r\n":
         cursor += 1
 
     pixels = data[cursor:]
@@ -135,11 +135,11 @@ def ppm_to_png(source: Path, destination: Path) -> None:
         return struct.pack(">I", len(payload)) + body + struct.pack(">I", binascii.crc32(body) & 0xFFFFFFFF)
 
     scanlines = b"".join(
-        b"\\x00" + pixels[row * width * 3:(row + 1) * width * 3]
+        b"\x00" + pixels[row * width * 3:(row + 1) * width * 3]
         for row in range(height)
     )
     png = (
-        b"\\x89PNG\\r\\n\\x1a\\n"
+        b"\x89PNG\r\n\x1a\n"
         + png_chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
         + png_chunk(b"IDAT", zlib.compress(scanlines, level=6))
         + png_chunk(b"IEND", b"")
@@ -185,7 +185,7 @@ def capture_screenshot(
 
     try:
         read_prompt()
-        connection.sendall(f"screendump {ppm_path}\\n".encode("utf-8"))
+        connection.sendall(f"screendump {ppm_path}\n".encode("utf-8"))
         response = read_prompt()
         if b"error" in response.lower() or b"unknown command" in response.lower():
             raise RuntimeError(f"QEMU screendump failed: {response.decode('utf-8', 'replace')}")

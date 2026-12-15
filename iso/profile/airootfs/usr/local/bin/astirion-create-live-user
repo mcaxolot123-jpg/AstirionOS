@@ -21,3 +21,10 @@ install -d -m 0750 -o root -g root /etc/sudoers.d
 printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$LIVE_USER" > /etc/sudoers.d/10-astirion-live
 chmod 0440 /etc/sudoers.d/10-astirion-live
 visudo --check --file=/etc/sudoers
+
+# Start the guest agent only when this live image is running under QEMU with
+# an explicitly attached virtio-serial agent channel. It is not enabled on
+# physical boots.
+if [[ -e /dev/virtio-ports/org.qemu.guest_agent.0 ]]; then
+    systemctl start qemu-guest-agent.service || true
+fi

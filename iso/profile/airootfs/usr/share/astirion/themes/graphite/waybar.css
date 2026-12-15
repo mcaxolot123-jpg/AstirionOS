@@ -1,0 +1,5 @@
+/* ASTIRION GRAPHITE — charcoal with matte red accents */
+#custom-launcher { background-color: rgba(145, 52, 61, 0.82); color: #f3eeee; }
+#workspaces button.active { background-color: rgba(145, 52, 61, 0.72); color: #ffffff; }
+#custom-control { background-color: rgba(137, 48, 57, 0.42); color: #f0dfe1; border-color: rgba(180, 85, 94, 0.22); }
+#custom-notifications { background-color: rgba(255, 255, 255, 0.075); color: #e4e5e7; }

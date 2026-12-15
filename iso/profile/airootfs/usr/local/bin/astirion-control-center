@@ -389,7 +389,8 @@ class AstirionControlCenter(Gtk.Application):
 
     def apply_saved_theme(self) -> None:
         settings = self.load_settings()
-        self.apply_theme(settings.get("theme", "graphite"))
+        theme = settings.get("theme", "graphite")
+        self.apply_theme(theme if isinstance(theme, str) else "graphite")
 
     def on_theme_changed(self, dropdown: Gtk.DropDown, _param: object) -> None:
         themes = ["graphite", "carbon", "contrast"]
@@ -594,7 +595,7 @@ class AstirionControlCenter(Gtk.Application):
         )
         settings = self.load_settings()
         saved = settings.get("seraphim_permissions", [])
-        granted = set(saved) if isinstance(saved, list) else []
+        granted = {item for item in saved if isinstance(item, str)} if isinstance(saved, list) else set()
 
         card = self.make_card(
             "Permisos de la sesión",

@@ -33,4 +33,5 @@ printf 'Salida: %s\n\n' "$OUT_DIR"
 sudo mkarchiso -v -w "$WORK_DIR" -o "$OUT_DIR" "$PROFILE"
 
 printf '\nCompilación terminada. Imágenes generadas:\n'
-find "$OUT_DIR" -maxdepth 1 -type f \\( -name '*.iso' -o -name '*.img' \\) -printf '%f  %k KiB\n' | sort
+find "$OUT_DIR" -maxdepth 1 -type f -name '*.iso' -printf '%f  %k KiB\n' | sort
+find "$OUT_DIR" -maxdepth 1 -type f -name '*.img' -printf '%f  %k KiB\n' | sort

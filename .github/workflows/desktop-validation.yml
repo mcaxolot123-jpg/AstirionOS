@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: astirionos-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   source-validation:
     name: Validate source and configuration

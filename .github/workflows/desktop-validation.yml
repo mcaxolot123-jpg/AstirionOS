@@ -45,6 +45,7 @@ jobs:
         run: |
           python -m py_compile \
             tests/validate_desktop.py \
+            iso/test-astirion-boot.py \
             iso/profile/airootfs/usr/local/bin/astirion-control-center \
             iso/profile/airootfs/usr/local/bin/astirion-app-center \
             iso/profile/airootfs/usr/local/bin/astirion-installer \

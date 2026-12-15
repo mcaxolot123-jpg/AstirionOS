@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""AstirionOS App Center.
+
+Browses official pacman repositories and installed desktop applications.
+All privileged package operations are launched in a visible terminal.
+No shell strings or arbitrary repository URLs are executed.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+from dataclasses import dataclass
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gio, GLib, Gtk
+
+APP_ID = "org.astirion.AppCenter"
+PACKAGE_RE = re.compile(r"^[A-Za-z0-9@+_.-]+$")
+SEARCH_RE = re.compile(r"^[A-Za-z0-9@+_. -]{1,64}$")
+PROTECTED_PACKAGES = {
+    "archinstall", "base", "filesystem", "glibc", "grub", "greetd",
+    "greetd-agreety", "gtk4", "linux", "mkinitcpio", "networkmanager",
+    "pacman", "pipewire", "python", "python-gobject", "sudo", "systemd",
+    "waybar", "wayfire", "wireplumber", "swaync", "astirionos",
+}
+
+
+@dataclass(frozen=True)
+class Package:
+    name: str
+    version: str
+    repository: str
+    description: str
+    installed: bool
+
+
+def run_readonly(args: list[str], timeout: int = 12) -> str:
+    try:
+        result = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout,
+        )
+        if result.returncode == 0:
+            return result.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return ""
+
+
+def find_package_owner(desktop_file: str) -> str | None:
+    if not desktop_file.startswith(("/usr/share/applications/", "/usr/local/share/applications/")):
+        return None
+    output = run_readonly(["pacman", "-Qo", "--", desktop_file], timeout=3)
+    match = re.search(r" is owned by ([^ ]+) ", output)
+    if not match:
+        return None
+    package = match.group(1)
+    return package if PACKAGE_RE.fullmatch(package) else None
+
+
+def parse_search_results(output: str) -> list[Package]:
+    packages: list[Package] = []
+    current: tuple[str, str, str, bool] | None = None
+
+    for line in output.splitlines():
+        if line and not line[0].isspace():
+            if current:
+                name, version, repo, installed = current
+                packages.append(Package(name, version, repo, "Sin descripción", installed))
+                current = None
+            match = re.match(
+                r"^([^/\s]+)/([^\s]+)\s+([^\s]+)(?:\s+\[installed[^]]*\])?$",
+                line.strip(),
+            )
+            if match:
+                repo, name, version = match.groups()
+                current = (name, version, repo, "[installed" in line)
+        elif current and line.strip():
+            name, version, repo, installed = current
+            packages.append(Package(name, version, repo, line.strip(), installed))
+            current = None
+
+    if current:
+        name, version, repo, installed = current
+        packages.append(Package(name, version, repo, "Sin descripción", installed))
+
+    unique: dict[str, Package] = {}
+    for package in packages:
+        unique.setdefault(package.name, package)
+    return list(unique.values())
+
+
+class AstirionAppCenter(Gtk.Application):
+    def __init__(self) -> None:
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
+        self.window: Gtk.ApplicationWindow | None = None
+        self.results_list: Gtk.ListBox | None = None
+        self.installed_list: Gtk.ListBox | None = None
+        self.search_entry: Gtk.SearchEntry | None = None
+        self.status_label: Gtk.Label | None = None
+
+    def do_activate(self) -> None:
+        if self.window is not None:
+            self.window.present()
+            return
+
+        self.window = Gtk.ApplicationWindow(application=self)
+        self.window.set_title("AstirionOS · Gestor de aplicaciones")
+        self.window.set_default_size(940, 680)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        root.set_margin_top(22)
+        root.set_margin_bottom(22)
+        root.set_margin_start(24)
+        root.set_margin_end(24)
+        self.window.set_child(root)
+
+        heading = Gtk.Label(label="Aplicaciones")
+        heading.set_xalign(0)
+        heading.add_css_class("page-heading")
+        root.append(heading)
+
+        subtitle = Gtk.Label(
+            label="Explora los repositorios oficiales de Arch Linux y administra tus aplicaciones."
+        )
+        subtitle.set_xalign(0)
+        subtitle.set_wrap(True)
+        subtitle.add_css_class("muted")
+        root.append(subtitle)
+
+        toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        root.append(toolbar)
+
+        self.search_entry = Gtk.SearchEntry()
+        self.search_entry.set_placeholder_text("Buscar paquetes, por ejemplo: firefox")
+        self.search_entry.set_hexpand(True)
+        self.search_entry.connect("activate", self.on_search)
+        toolbar.append(self.search_entry)
+
+        search_button = Gtk.Button(label="Buscar")
+        search_button.add_css_class("action-button")
+        search_button.connect("clicked", self.on_search)
+        toolbar.append(search_button)
+
+        refresh_button = Gtk.Button(label="Actualizar sistema")
+        refresh_button.add_css_class("action-button")
+        refresh_button.connect("clicked", self.on_update_system)
+        toolbar.append(refresh_button)
+
+        switcher = Gtk.StackSwitcher()
+        switcher.set_halign(Gtk.Align.START)
+        root.append(switcher)
+
+        stack = Gtk.Stack()
+        stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        stack.set_vexpand(True)
+        switcher.set_stack(stack)
+        root.append(stack)
+
+        explore = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        explore.set_margin_top(12)
+        self.results_list = Gtk.ListBox()
+        self.results_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.results_list.set_placeholder(Gtk.Label(label="Busca una aplicación en los repositorios."))
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_vexpand(True)
+        scroll.set_child(self.results_list)
+        explore.append(scroll)
+        stack.add_titled(explore, "explore", "Explorar")
+
+        installed = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        installed.set_margin_top(12)
+        self.installed_list = Gtk.ListBox()
+        self.installed_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.installed_list.set_placeholder(Gtk.Label(label="No se encontraron aplicaciones instaladas."))
+        installed_scroll = Gtk.ScrolledWindow()
+        installed_scroll.set_vexpand(True)
+        installed_scroll.set_child(self.installed_list)
+        installed.append(installed_scroll)
+        stack.add_titled(installed, "installed", "Instaladas")
+
+        self.status_label = Gtk.Label(label="Las operaciones de paquetes se ejecutan en una terminal visible.")
+        self.status_label.set_xalign(0)
+        self.status_label.set_wrap(True)
+        self.status_label.add_css_class("muted")
+        root.append(self.status_label)
+
+        self.populate_installed()
+        self.window.present()
+
+    @staticmethod
+    def clear_list(list_box: Gtk.ListBox) -> None:
+        child = list_box.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
+            list_box.remove(child)
+            child = next_child
+
+    def set_status(self, text: str) -> None:
+        if self.status_label is not None:
+            self.status_label.set_text(text)
+
+    def on_search(self, *_args: object) -> None:
+        if self.search_entry is None or self.results_list is None:
+            return
+        query = self.search_entry.get_text().strip()
+        if not SEARCH_RE.fullmatch(query):
+            self.set_status("Escribe una búsqueda de 1 a 64 caracteres: letras, números, espacios o . _ + - @.")
+            return
+
+        self.clear_list(self.results_list)
+        self.set_status("Consultando las bases locales de pacman…")
+        output = run_readonly(["pacman", "-Ss", "--", query], timeout=20)
+        packages = parse_search_results(output)
+
+        if not packages:
+            self.results_list.append(Gtk.Label(label="No hay resultados. Comprueba la conexión y actualiza las bases con el botón de actualización."))
+            self.set_status("Sin resultados.")
+            return
+
+        for package in packages[:80]:
+            self.results_list.append(self.build_package_row(package))
+        self.set_status(f"{min(len(packages), 80)} resultados mostrados. Fuente: repositorios configurados en pacman.")
+
+    def build_package_row(self, package: Package) -> Gtk.Widget:
+        row = Gtk.ListBoxRow()
+        row.set_activatable(False)
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        box.set_margin_top(10)
+        box.set_margin_bottom(10)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+
+        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        labels.set_hexpand(True)
+        title = Gtk.Label(label=f"{package.name}  ·  {package.version}")
+        title.set_xalign(0)
+        title.add_css_class("row-title")
+        labels.append(title)
+        detail = Gtk.Label(label=f"{package.repository} · {package.description}")
+        detail.set_xalign(0)
+        detail.set_wrap(True)
+        detail.add_css_class("muted")
+        labels.append(detail)
+        box.append(labels)
+
+        if package.installed:
+            state = Gtk.Label(label="Instalada")
+            state.add_css_class("muted")
+            box.append(state)
+        else:
+            install = Gtk.Button(label="Instalar")
+            install.add_css_class("action-button")
+            install.connect("clicked", self.on_install_package, package.name)
+            box.append(install)
+
+        row.set_child(box)
+        return row
+
+    def populate_installed(self) -> None:
+        if self.installed_list is None:
+            return
+        self.clear_list(self.installed_list)
+        apps = sorted(
+            (app for app in Gio.AppInfo.get_all() if app.should_show()),
+            key=lambda app: (app.get_display_name() or app.get_name()).casefold(),
+        )
+        for app in apps:
+            app_id = app.get_id() or ""
+            if not app_id:
+                continue
+            row = Gtk.ListBoxRow()
+            row.set_activatable(False)
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            box.set_margin_top(9)
+            box.set_margin_bottom(9)
+            box.set_margin_start(12)
+            box.set_margin_end(12)
+
+            labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            labels.set_hexpand(True)
+            name = Gtk.Label(label=app.get_display_name() or app.get_name())
+            name.set_xalign(0)
+            name.add_css_class("row-title")
+            labels.append(name)
+            description = Gtk.Label(label=app_id)
+            description.set_xalign(0)
+            description.add_css_class("muted")
+            labels.append(description)
+            box.append(labels)
+
+            launch = Gtk.Button(label="Abrir")
+            launch.add_css_class("action-button")
+            launch.connect("clicked", self.on_launch_app, app)
+            box.append(launch)
+
+            filename = app.get_filename() if hasattr(app, "get_filename") else None
+            package = find_package_owner(filename) if filename else None
+            if package and package not in PROTECTED_PACKAGES:
+                remove = Gtk.Button(label="Desinstalar")
+                remove.add_css_class("action-button")
+                remove.connect("clicked", self.on_remove_package, package)
+                box.append(remove)
+
+            row.set_child(box)
+            self.installed_list.append(row)
+
+    def on_launch_app(self, _button: Gtk.Button, app: Gio.AppInfo) -> None:
+        try:
+            app.launch([], None)
+        except GLib.Error as error:
+            self.set_status(f"No se pudo abrir la aplicación: {error.message}")
+
+    def on_install_package(self, _button: Gtk.Button, package: str) -> None:
+        if not PACKAGE_RE.fullmatch(package):
+            self.set_status("Nombre de paquete no válido.")
+            return
+        self.launch_package_command(["sudo", "pacman", "-S", "--needed", "--", package])
+
+    def on_remove_package(self, _button: Gtk.Button, package: str) -> None:
+        if not PACKAGE_RE.fullmatch(package) or package in PROTECTED_PACKAGES:
+            self.set_status("Este paquete está protegido.")
+            return
+        self.launch_package_command(["sudo", "pacman", "-Rns", "--", package])
+
+    def launch_package_command(self, pacman_args: list[str]) -> None:
+        if self.window is None:
+            return
+        dialog = Gtk.MessageDialog(
+            transient_for=self.window,
+            modal=True,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.CANCEL,
+            text="Confirmar operación de paquetes",
+        )
+        dialog.format_secondary_text(
+            "La operación se abrirá en una terminal visible. Lee la lista de cambios de pacman y cancela si intenta quitar componentes importantes."
+        )
+        dialog.add_button("Continuar", Gtk.ResponseType.ACCEPT)
+        dialog.connect("response", self.on_package_confirmation, pacman_args)
+        dialog.present()
+
+    def on_package_confirmation(
+        self, dialog: Gtk.MessageDialog, response: int, pacman_args: list[str]
+    ) -> None:
+        dialog.destroy()
+        if response != Gtk.ResponseType.ACCEPT:
+            return
+        try:
+            subprocess.Popen(
+                ["foot", "-e", *pacman_args],
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            self.set_status("Pacman se abrió en una terminal. Revisa y confirma allí los cambios.")
+        except OSError as error:
+            self.set_status(f"No se pudo abrir Foot: {error}")
+
+    def on_update_system(self, *_args: object) -> None:
+        self.launch_package_command(["sudo", "pacman", "-Syu"])
+
+
+def main() -> int:
+    return AstirionAppCenter().run(None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,72 @@
+name: AstirionOS desktop validation
+
+on:
+  push:
+    branches:
+      - feature/astirion-liquid-glass-desktop
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-validation:
+    name: Validate source and configuration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate desktop sources
+        run: python tests/validate_desktop.py
+
+      - name: Check shell scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r script; do
+            bash -n "$script"
+          done < <(find iso installer -type f -name '*.sh' -print)
+          echo "All shell scripts passed bash -n."
+
+      - name: Compile Python sources
+        run: |
+          python -m py_compile \
+            tests/validate_desktop.py \
+            iso/profile/airootfs/usr/local/bin/astirion-control-center \
+            iso/profile/airootfs/usr/local/bin/astirion-app-center \
+            iso/profile/airootfs/usr/local/bin/astirion-installer \
+            iso/profile/airootfs/usr/local/bin/astirion-actions-service
+
+  build-x86_64-iso:
+    name: Build x86_64 development ISO
+    needs: source-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build inside a clean Arch Linux container
+        run: |
+          docker run --privileged --rm \
+            -v "${{ github.workspace }}:/workspace" \
+            -w /workspace \
+            archlinux:latest \
+            bash -lc 'pacman -Syu --noconfirm archiso && bash iso/build-astirion.sh'
+
+      - name: Upload development ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: astirionos-x86_64-development-iso
+          path: out/*.iso
+          if-no-files-found: error
+          retention-days: 7

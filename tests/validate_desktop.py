@@ -94,6 +94,7 @@ def main() -> int:
 
     required_files = [
         "etc/systemd/system/multi-user.target.wants/astirion-live-user.service",
+        "etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service",
         "usr/lib/systemd/system/astirion-live-user.service",
         "usr/local/bin/astirion-create-live-user",
         "usr/local/bin/astirion-session",

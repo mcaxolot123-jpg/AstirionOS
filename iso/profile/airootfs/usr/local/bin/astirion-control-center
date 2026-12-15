@@ -347,14 +347,14 @@ class AstirionControlCenter(Gtk.Application):
         self.refresh_status()
         return page
 
-    def load_settings(self) -> dict[str, str]:
+    def load_settings(self) -> dict[str, object]:
         try:
             data = json.loads(self.settings_file.read_text(encoding="utf-8"))
             return data if isinstance(data, dict) else {}
         except (OSError, json.JSONDecodeError):
             return {}
 
-    def save_settings(self, values: dict[str, str]) -> None:
+    def save_settings(self, values: dict[str, object]) -> None:
         current = self.load_settings()
         current.update(values)
         try:
@@ -592,16 +592,66 @@ class AstirionControlCenter(Gtk.Application):
                 "Integración futura de inteligencia artificial para ayuda contextual y automatización controlada.",
             )
         )
+        settings = self.load_settings()
+        saved = settings.get("seraphim_permissions", [])
+        granted = set(saved) if isinstance(saved, list) else []
+
         card = self.make_card(
-            "Estado de integración",
-            "La infraestructura de acciones locales está preparada, pero SERAPHIM no está conectado ni ejecuta acciones de forma autónoma.",
+            "Permisos de la sesión",
+            "Cada permiso está desactivado por defecto. SERAPHIM no está conectado en esta versión. Activa únicamente las acciones que quieras permitirle en el futuro.",
         )
-        card.append(self.make_row("Canal", "D-Bus de sesión: org.astirion.Actions1"))
-        card.append(self.make_row("Acciones permitidas", "Abrir aplicaciones, consultar capacidades, ajustar volumen, activar Wi-Fi y mostrar notificaciones."))
-        card.append(self.make_row("Acciones administrativas", "No están disponibles para asistentes. Las operaciones con privilegios siguen requiriendo interacción del usuario."))
-        card.append(self.make_row("Privacidad", "Sin micrófono permanente, telemetría ni conexión a servicios externos en esta versión."))
+        permissions = [
+            ("OpenApplication", "Abrir aplicaciones", "Permite iniciar aplicaciones que ya aparecen en el menú."),
+            ("SetVolume", "Cambiar volumen", "Permite ajustar el volumen de salida entre 0 y 100%."),
+            ("SetWifiEnabled", "Activar o desactivar Wi-Fi", "Permite cambiar el estado de la radio Wi-Fi."),
+            ("ShowNotifications", "Mostrar notificaciones", "Permite abrir el centro de notificaciones."),
+            ("OpenControlCenter", "Abrir el Centro de control", "Permite abrir los ajustes de AstirionOS."),
+        ]
+        for capability, label, detail in permissions:
+            row = self.make_row(label, detail)
+            toggle = Gtk.CheckButton()
+            toggle.set_valign(Gtk.Align.CENTER)
+            toggle.set_active(capability in granted)
+            toggle.connect("toggled", self.on_seraphim_permission_changed, capability)
+            row.append(toggle)
+            card.append(row)
         page.append(card)
+
+        security = self.make_card(
+            "Límites de seguridad",
+            "El puente local solo acepta acciones concretas. No ejecuta comandos de terminal, no instala ni elimina paquetes y no ofrece permisos de administrador.",
+        )
+        security.append(self.make_row("Canal local", "D-Bus de sesión: org.astirion.Actions1"))
+        security.append(self.make_row("Estado", "Sin conexión a modelos externos, micrófono permanente ni telemetría."))
+        page.append(security)
         return page
+
+    def on_seraphim_permission_changed(
+        self,
+        checkbox: Gtk.CheckButton,
+        capability: str,
+    ) -> None:
+        settings = self.load_settings()
+        saved = settings.get("seraphim_permissions", [])
+        allowed = set(saved) if isinstance(saved, list) else set()
+        if checkbox.get_active():
+            allowed.add(capability)
+        else:
+            allowed.discard(capability)
+        permissions = sorted(item for item in allowed if isinstance(item, str))
+        self.save_settings({"seraphim_permissions": permissions})
+
+        permission_file = Path.home() / ".config" / "astirion" / "seraphim-permissions.json"
+        try:
+            permission_file.parent.mkdir(parents=True, exist_ok=True)
+            temporary = permission_file.with_suffix(".tmp")
+            temporary.write_text(
+                json.dumps({"allowed": permissions}, indent=2),
+                encoding="utf-8",
+            )
+            temporary.replace(permission_file)
+        except OSError:
+            pass
 
     def on_wifi_changed(self, _switch: Gtk.Switch, state: bool) -> bool:
         command_output(["nmcli", "radio", "wifi", "on" if state else "off"])

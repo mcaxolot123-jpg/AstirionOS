@@ -6,6 +6,7 @@ Unavailable hardware tools are reported instead of crashing the interface.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -98,6 +99,8 @@ class AstirionControlCenter(Gtk.Application):
         self.memory_value: Gtk.Label | None = None
         self.disk_value: Gtk.Label | None = None
         self.load_value: Gtk.Label | None = None
+        self.shell: Gtk.Box | None = None
+        self.settings_file = Path.home() / ".config" / "astirion" / "settings.json"
 
     def do_activate(self) -> None:
         if self.window is not None:
@@ -122,6 +125,7 @@ class AstirionControlCenter(Gtk.Application):
 
         shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         shell.add_css_class("shell")
+        self.shell = shell
         self.window.set_child(shell)
 
         sidebar = self.build_sidebar()
@@ -161,6 +165,8 @@ class AstirionControlCenter(Gtk.Application):
         self.stack.add_named(self.build_devices_page(), "devices")
         self.stack.add_named(self.build_performance_page(), "performance")
         self.stack.add_named(self.build_tools_page(), "tools")
+        self.stack.add_named(self.build_seraphim_page(), "seraphim")
+        self.apply_saved_theme()
 
         self.window.present()
         GLib.timeout_add_seconds(5, self.refresh_status)
@@ -194,6 +200,7 @@ class AstirionControlCenter(Gtk.Application):
             ("devices", "Dispositivos"),
             ("performance", "Rendimiento"),
             ("tools", "Herramientas"),
+            ("seraphim", "SERAPHIM"),
         ]
         for page_name, label in navigation:
             button = Gtk.Button(label=label)
@@ -340,26 +347,120 @@ class AstirionControlCenter(Gtk.Application):
         self.refresh_status()
         return page
 
+    def load_settings(self) -> dict[str, str]:
+        try:
+            data = json.loads(self.settings_file.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def save_settings(self, values: dict[str, str]) -> None:
+        current = self.load_settings()
+        current.update(values)
+        try:
+            self.settings_file.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self.settings_file.with_suffix(".tmp")
+            temporary.write_text(json.dumps(current, indent=2), encoding="utf-8")
+            temporary.replace(self.settings_file)
+        except OSError:
+            pass
+
+    def apply_theme(self, theme: str) -> None:
+        if self.shell is None:
+            return
+        allowed = {"graphite", "carbon", "contrast"}
+        if theme not in allowed:
+            theme = "graphite"
+        for css_class in ("theme-graphite", "theme-carbon", "theme-contrast"):
+            self.shell.remove_css_class(css_class)
+        self.shell.add_css_class(f"theme-{theme}")
+        self.save_settings({"theme": theme})
+
+    def apply_saved_theme(self) -> None:
+        settings = self.load_settings()
+        self.apply_theme(settings.get("theme", "graphite"))
+
+    def on_theme_changed(self, dropdown: Gtk.DropDown, _param: object) -> None:
+        themes = ["graphite", "carbon", "contrast"]
+        index = dropdown.get_selected()
+        if 0 <= index < len(themes):
+            self.apply_theme(themes[index])
+
+    def on_choose_wallpaper(self, _button: Gtk.Button) -> None:
+        if self.window is None:
+            return
+        dialog = Gtk.FileChooserNative.new(
+            "Seleccionar fondo de pantalla",
+            self.window,
+            Gtk.FileChooserAction.OPEN,
+            "Usar imagen",
+            "Cancelar",
+        )
+        image_filter = Gtk.FileFilter()
+        image_filter.set_name("Imágenes")
+        for pattern in ("*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp"):
+            image_filter.add_pattern(pattern)
+        dialog.add_filter(image_filter)
+        dialog.connect("response", self.on_wallpaper_selected)
+        dialog.show()
+
+    def on_wallpaper_selected(self, dialog: Gtk.FileChooserNative, response: int) -> None:
+        if response != Gtk.ResponseType.ACCEPT:
+            dialog.destroy()
+            return
+        selected = dialog.get_file()
+        path = selected.get_path() if selected is not None else None
+        dialog.destroy()
+        if not path or "\n" in path or Path(path).suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".bmp"}:
+            return
+        if not Path(path).is_file():
+            return
+        try:
+            wallpaper_file = Path.home() / ".config" / "astirion" / "wallpaper"
+            wallpaper_file.parent.mkdir(parents=True, exist_ok=True)
+            wallpaper_file.write_text(path, encoding="utf-8")
+            subprocess.run(["pkill", "-x", "swaybg"], check=False, capture_output=True, timeout=2)
+            run_command(["astirion-background"])
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
     def build_appearance_page(self) -> Gtk.Widget:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         page.append(
             self.section_title(
                 "Apariencia de AstirionOS",
-                "Una interfaz de cristal translúcido sobre superficies mate. Sin cromados ni brillo exagerado.",
+                "Vidrio translúcido con desenfoque suave, carbón mate, plata grisácea y rojo discreto.",
             )
         )
 
-        glass = self.make_card("Liquid Glass · Suave", "Transparencia real, desenfoque moderado del fondo y bordes translúcidos.")
+        glass = self.make_card(
+            "Liquid Glass · Mate",
+            "La transparencia se combina con superficies opacas para mantener legibilidad y rendimiento.",
+        )
         glass.append(self.make_row("Superficies", "Carbón y grafito mate"))
         glass.append(self.make_row("Detalles", "Plata grisácea y rojo mate"))
-        glass.append(self.make_row("Desenfoque", "Kawase, con intensidad moderada"))
+        glass.append(self.make_row("Desenfoque", "Kawase moderado; se puede desactivar desde la configuración de Wayfire"))
         page.append(glass)
 
-        note = self.make_card("Personalización avanzada", "Los controles de temas, colores y efectos se conectarán aquí en la siguiente iteración.")
-        note.append(self.make_row("Tema actual", "Astirion Graphite"))
-        note.append(self.make_row("Acento", "Rojo mate"))
-        note.append(self.make_row("Modo", "Oscuro"))
-        page.append(note)
+        themes = self.make_card("Tema del centro de control", "El tema elegido se guarda en tu perfil.")
+        theme_row = self.make_row("Paleta")
+        theme_dropdown = Gtk.DropDown.new_from_strings(
+            ["Astirion Graphite", "Carbon Monochrome", "High Contrast"]
+        )
+        theme_map = {"graphite": 0, "carbon": 1, "contrast": 2}
+        current_theme = self.load_settings().get("theme", "graphite")
+        theme_dropdown.set_selected(theme_map.get(current_theme, 0))
+        theme_dropdown.connect("notify::selected", self.on_theme_changed)
+        theme_dropdown.set_valign(Gtk.Align.CENTER)
+        theme_row.append(theme_dropdown)
+        themes.append(theme_row)
+
+        wallpaper = Gtk.Button(label="Elegir fondo de pantalla")
+        wallpaper.add_css_class("action-button")
+        wallpaper.set_halign(Gtk.Align.START)
+        wallpaper.connect("clicked", self.on_choose_wallpaper)
+        themes.append(wallpaper)
+        page.append(themes)
         return page
 
     def build_display_page(self) -> Gtk.Widget:
@@ -454,9 +555,10 @@ class AstirionControlCenter(Gtk.Application):
             )
         )
         entries = [
-            ("Explorador de archivos", "thunar", ["thunar"]),
-            ("Terminal", "foot", ["foot"]),
-            ("Gestor de aplicaciones", "wofi", ["wofi", "--show", "drun"]),
+            ("Explorador de archivos", "Thunar", ["thunar"]),
+            ("Terminal", "Foot", ["foot"]),
+            ("Gestor de aplicaciones AstirionOS", "App Center", ["python", "/usr/local/bin/astirion-app-center"]),
+            ("Instalador AstirionOS", "Asistente gráfico para archinstall", ["python", "/usr/local/bin/astirion-installer"]),
             ("Administrador de procesos", "btop", ["foot", "-e", "btop"]),
             ("Configuración de Wayfire", "wcm", ["wcm"]),
             ("Mantenimiento", "Terminal de mantenimiento", ["foot", "-e", "bash"]),
@@ -469,6 +571,25 @@ class AstirionControlCenter(Gtk.Application):
             button.connect("clicked", lambda _b, cmd=args: run_command(cmd))
             card.append(button)
             page.append(card)
+        return page
+
+    def build_seraphim_page(self) -> Gtk.Widget:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        page.append(
+            self.section_title(
+                "SERAPHIM",
+                "Integración futura de inteligencia artificial para ayuda contextual y automatización controlada.",
+            )
+        )
+        card = self.make_card(
+            "Estado de integración",
+            "La infraestructura de acciones locales está preparada, pero SERAPHIM no está conectado ni ejecuta acciones de forma autónoma.",
+        )
+        card.append(self.make_row("Canal", "D-Bus de sesión: org.astirion.Actions1"))
+        card.append(self.make_row("Acciones permitidas", "Abrir aplicaciones, consultar capacidades, ajustar volumen, activar Wi-Fi y mostrar notificaciones."))
+        card.append(self.make_row("Acciones administrativas", "No están disponibles para asistentes. Las operaciones con privilegios siguen requiriendo interacción del usuario."))
+        card.append(self.make_row("Privacidad", "Sin micrófono permanente, telemetría ni conexión a servicios externos en esta versión."))
+        page.append(card)
         return page
 
     def on_wifi_changed(self, _switch: Gtk.Switch, state: bool) -> bool:

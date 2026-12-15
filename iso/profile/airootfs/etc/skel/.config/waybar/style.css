@@ -21,7 +21,8 @@ window#waybar {
 #cpu,
 #memory,
 #tray,
-#custom-control {
+#custom-control,
+#custom-notifications {
   background: rgba(255, 255, 255, 0.035);
   color: #D9DBDE;
   border: 1px solid rgba(255, 255, 255, 0.045);
@@ -74,4 +75,9 @@ tooltip {
   color: #ECEDEF;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 9px;
+}
+
+#custom-notifications {
+  color: #D9DBDE;
+  border-color: rgba(255, 255, 255, 0.075);
 }

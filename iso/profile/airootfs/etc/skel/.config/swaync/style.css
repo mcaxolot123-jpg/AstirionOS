@@ -1,0 +1,53 @@
+* {
+  font-family: "Noto Sans", sans-serif;
+  color: #E7E8EA;
+}
+
+.control-center {
+  background: rgba(23, 25, 29, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 18px;
+  color: #E7E8EA;
+}
+
+.control-center-list {
+  background: transparent;
+}
+
+.notification-row {
+  outline: none;
+}
+
+.notification-row .notification-background {
+  background: transparent;
+}
+
+.notification-row .notification-background .notification {
+  background: rgba(40, 43, 49, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 14px;
+  color: #E7E8EA;
+}
+
+.widget-title,
+.widget-dnd,
+.widget-mpris,
+.widget-volume,
+.widget-backlight {
+  background: rgba(43, 46, 52, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  color: #E7E8EA;
+}
+
+.widget-dnd > switch:checked {
+  background: #C52C3A;
+}
+
+button {
+  border-radius: 9px;
+}
+
+button:hover {
+  background: rgba(197, 44, 58, 0.17);
+}

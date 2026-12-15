@@ -169,7 +169,7 @@ class AstirionControlCenter(Gtk.Application):
         elif key == "performance":
             self.card(page, "Procesos y recursos", "Consulta procesos, CPU, memoria y actividad del sistema.", "Monitor de procesos", ["foot", "-e", "btop"])
         elif key == "notifications":
-            self.card(page, "No molestar", "Activa o desactiva el modo de concentración de Mako. El historial persistente no está incluido en esta vista previa.", "Alternar no molestar", ["makoctl", "mode", "-t", "do-not-disturb"])
+            self.card(page, "Centro de notificaciones", "Consulta avisos recientes, el historial y las acciones disponibles.", "Abrir centro", ["swaync-client", "-t"])\n            self.card(page, "No molestar", "Activa o desactiva el modo de concentración.", "Alternar no molestar", ["swaync-client", "-d"])
         elif key == "maintenance":
             self.card(page, "Actualizaciones", "Abre una terminal para revisar actualizaciones. Lee los cambios antes de confirmarlos.", "Buscar actualizaciones", ["foot", "-e", "sudo", "pacman", "-Syu"])
             self.card(page, "Diagnóstico", "Consulta servicios y registros sin cambiar configuraciones automáticamente.", "Abrir terminal", ["foot"])

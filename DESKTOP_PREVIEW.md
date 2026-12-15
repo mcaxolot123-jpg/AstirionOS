@@ -7,7 +7,7 @@ Primera base del escritorio personalizado de AstirionOS sobre Arch Linux y ArchI
 - Wayfire: compositor Wayland, animaciones y desenfoque de ventanas.
 - Waybar: barra de tareas y estado del sistema.
 - Wofi: lanzador de aplicaciones.
-- Mako: notificaciones.
+- SwayNC: centro de notificaciones, historial y modo No molestar.
 - Foot: terminal.
 - Thunar: explorador de archivos.
 - Centro de Control GTK4 propio: apariencia, pantalla, dispositivos, red, rendimiento, notificaciones y mantenimiento.

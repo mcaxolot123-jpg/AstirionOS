@@ -1,5 +1,3 @@
-@import url("theme-overrides.css");
-
 /* ASTIRIONOS — MATTE GLASS
    Glass comes from background transparency + compositor blur.
    No chrome gradients, neon glow or metallic shine. */
@@ -132,3 +130,5 @@ tooltip {
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 9px;
 }
+
+@import url("theme-overrides.css");

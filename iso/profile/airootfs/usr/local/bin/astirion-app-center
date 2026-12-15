@@ -123,7 +123,7 @@ class AstirionAppCenter(Gtk.Application):
     def load_theme(self) -> None:
         display = Gdk.Display.get_default()
         css_path = "/usr/share/astirion/control-center.css"
-        if display is not None and __import__("pathlib").Path(css_path).exists():
+        if display is not None and Path(css_path).exists():
             provider = Gtk.CssProvider()
             provider.load_from_path(css_path)
             Gtk.StyleContext.add_provider_for_display(

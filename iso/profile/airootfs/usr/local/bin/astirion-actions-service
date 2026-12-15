@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""AstirionOS session action broker for future SERAPHIM integration.
+
+The service lives on the current user's session bus. It deliberately exposes
+only a small allowlist of non-privileged actions; it never executes shell text,
+arbitrary commands, package operations, or administrator actions.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+BUS_NAME = "org.astirion.Actions1"
+OBJECT_PATH = "/org/astirion/Actions1"
+INTERFACE_XML = """<node>
+  <interface name="org.astirion.Actions1">
+    <method name="GetCapabilities">
+      <arg name="capabilities" type="as" direction="out"/>
+    </method>
+    <method name="OpenApplication">
+      <arg name="desktop_id" type="s" direction="in"/>
+      <arg name="started" type="b" direction="out"/>
+    </method>
+    <method name="SetVolume">
+      <arg name="level" type="d" direction="in"/>
+      <arg name="changed" type="b" direction="out"/>
+    </method>
+    <method name="SetWifiEnabled">
+      <arg name="enabled" type="b" direction="in"/>
+      <arg name="changed" type="b" direction="out"/>
+    </method>
+    <method name="ShowNotifications">
+      <arg name="shown" type="b" direction="out"/>
+    </method>
+    <method name="OpenControlCenter">
+      <arg name="started" type="b" direction="out"/>
+    </method>
+  </interface>
+</node>"""
+
+CAPABILITIES = [
+    "OpenApplication",
+    "SetVolume",
+    "SetWifiEnabled",
+    "ShowNotifications",
+    "OpenControlCenter",
+]
+
+
+def run_user_action(args: list[str], timeout: float = 4.0) -> bool:
+    try:
+        result = subprocess.run(
+            args,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=timeout,
+        )
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+class AstirionActionBroker:
+    def __init__(self) -> None:
+        self.loop = GLib.MainLoop()
+        self.node = Gio.DBusNodeInfo.new_for_xml(INTERFACE_XML)
+        self.connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.object_id = self.connection.register_object(
+            OBJECT_PATH,
+            self.node.interfaces[0],
+            self.on_method_call,
+            None,
+            None,
+        )
+        self.owner_id = Gio.bus_own_name_on_connection(
+            self.connection,
+            BUS_NAME,
+            Gio.BusNameOwnerFlags.NONE,
+            self.on_name_acquired,
+            self.on_name_lost,
+        )
+
+    @staticmethod
+    def on_name_acquired(_connection: Gio.DBusConnection, _name: str) -> None:
+        print(f"{BUS_NAME} ready", flush=True)
+
+    def on_name_lost(
+        self,
+        _connection: Gio.DBusConnection | None,
+        name: str,
+    ) -> None:
+        print(f"Could not own D-Bus name: {name}", file=sys.stderr, flush=True)
+        self.loop.quit()
+
+    def on_method_call(
+        self,
+        _connection: Gio.DBusConnection,
+        _sender: str,
+        _object_path: str,
+        _interface_name: str,
+        method_name: str,
+        parameters: GLib.Variant,
+        invocation: Gio.DBusMethodInvocation,
+        _user_data: object,
+    ) -> None:
+        try:
+            if method_name == "GetCapabilities":
+                invocation.return_value(GLib.Variant("(as)", (CAPABILITIES,)))
+                return
+
+            if method_name == "OpenApplication":
+                desktop_id = parameters.unpack()[0]
+                started = False
+                if isinstance(desktop_id, str) and len(desktop_id) <= 200:
+                    for app in Gio.AppInfo.get_all():
+                        if app.should_show() and app.get_id() == desktop_id:
+                            try:
+                                started = bool(app.launch([], None))
+                            except GLib.Error:
+                                started = False
+                            break
+                invocation.return_value(GLib.Variant("(b)", (started,)))
+                return
+
+            if method_name == "SetVolume":
+                level = float(parameters.unpack()[0])
+                if not 0.0 <= level <= 1.0:
+                    invocation.return_value(GLib.Variant("(b)", (False,)))
+                    return
+                changed = run_user_action([
+                    "wpctl",
+                    "set-volume",
+                    "@DEFAULT_AUDIO_SINK@",
+                    f"{level:.2f}",
+                    "--limit",
+                    "1.0",
+                ])
+                invocation.return_value(GLib.Variant("(b)", (changed,)))
+                return
+
+            if method_name == "SetWifiEnabled":
+                enabled = bool(parameters.unpack()[0])
+                changed = run_user_action([
+                    "nmcli",
+                    "radio",
+                    "wifi",
+                    "on" if enabled else "off",
+                ])
+                invocation.return_value(GLib.Variant("(b)", (changed,)))
+                return
+
+            if method_name == "ShowNotifications":
+                shown = run_user_action(["swaync-client", "-t", "-sw"])
+                invocation.return_value(GLib.Variant("(b)", (shown,)))
+                return
+
+            if method_name == "OpenControlCenter":
+                try:
+                    subprocess.Popen(
+                        ["python", "/usr/local/bin/astirion-control-center"],
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        start_new_session=True,
+                    )
+                    started = True
+                except OSError:
+                    started = False
+                invocation.return_value(GLib.Variant("(b)", (started,)))
+                return
+
+            invocation.return_dbus_error(
+                "org.astirion.Actions1.UnknownMethod",
+                "The requested action is not available.",
+            )
+        except (TypeError, ValueError, GLib.Error) as error:
+            invocation.return_dbus_error(
+                "org.astirion.Actions1.ActionFailed",
+                f"Action failed: {error}",
+            )
+
+    def run(self) -> None:
+        try:
+            self.loop.run()
+        finally:
+            if self.owner_id:
+                Gio.bus_unown_name(self.owner_id)
+            if self.object_id:
+                self.connection.unregister_object(self.object_id)
+
+
+def main() -> int:
+    try:
+        AstirionActionBroker().run()
+        return 0
+    except GLib.Error as error:
+        print(f"AstirionOS action broker failed: {error.message}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,165 @@
+/* ASTIRIONOS CONTROL CENTER — matte glass, not metallic gloss */
+window.astirion-window {
+    background: transparent;
+    color: #e7e8ea;
+    font-family: "Inter", "Noto Sans", sans-serif;
+}
+
+.shell {
+    background-color: rgba(23, 25, 29, 0.92);
+    border: 1px solid rgba(225, 228, 232, 0.12);
+    border-radius: 22px;
+}
+
+.sidebar {
+    background-color: rgba(14, 16, 19, 0.52);
+    border-right: 1px solid rgba(225, 228, 232, 0.08);
+    border-top-left-radius: 22px;
+    border-bottom-left-radius: 22px;
+}
+
+.brand-mark {
+    color: #ffffff;
+    background-color: #91343d;
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 19px;
+    font-weight: 800;
+}
+
+.brand-name {
+    color: #e5e6e8;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+}
+
+.nav-button {
+    color: #b9bbc0;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: left;
+}
+
+.nav-button:hover {
+    color: #f0f1f2;
+    background-color: rgba(255, 255, 255, 0.055);
+}
+
+.nav-button.selected {
+    color: #f4eeee;
+    background-color: rgba(145, 52, 61, 0.45);
+    border-color: rgba(190, 105, 112, 0.17);
+}
+
+.sidebar-footer {
+    color: #777b83;
+    font-size: 10px;
+    letter-spacing: 1.3px;
+}
+
+.content {
+    background: transparent;
+}
+
+.page-heading {
+    color: #f0f1f2;
+    font-size: 25px;
+    font-weight: 750;
+}
+
+.section-title {
+    color: #e9eaec;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.muted {
+    color: #a0a4ab;
+    font-size: 12px;
+}
+
+.settings-card {
+    color: #e5e6e8;
+    background-color: rgba(43, 46, 52, 0.73);
+    border: 1px solid rgba(225, 228, 232, 0.085);
+    border-radius: 15px;
+    padding: 17px;
+}
+
+.card-title {
+    color: #eceef0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.row-title {
+    color: #e0e2e5;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.status-line {
+    color: #bfc2c7;
+    font-size: 12px;
+}
+
+.action-button {
+    color: #eceef0;
+    background-color: rgba(255, 255, 255, 0.065);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 9px;
+    padding: 8px 12px;
+}
+
+.action-button:hover {
+    background-color: rgba(145, 52, 61, 0.55);
+    border-color: rgba(195, 112, 119, 0.25);
+}
+
+scale trough {
+    min-height: 6px;
+    background-color: rgba(255, 255, 255, 0.10);
+    border-radius: 99px;
+}
+
+scale highlight {
+    background-color: #a64a53;
+    border-radius: 99px;
+}
+
+scale slider {
+    min-width: 14px;
+    min-height: 14px;
+    background-color: #d6d8dc;
+    border: 2px solid #9d424b;
+    border-radius: 99px;
+}
+
+switch:checked {
+    background-color: #93404a;
+}
+
+switch slider {
+    background-color: #e4e5e7;
+}
+
+dropdown,
+combobox button {
+    color: #e5e6e8;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 9px;
+}
+
+.terminal-output {
+    color: #c8cbd0;
+    background-color: rgba(10, 12, 15, 0.40);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+    padding: 12px;
+    font-family: monospace;
+    font-size: 11px;
+}

@@ -103,6 +103,7 @@ def main() -> int:
         "usr/local/bin/astirion-app-center",
         "usr/local/bin/astirion-installer",
         "usr/local/bin/astirion-actions-service",
+        "usr/local/bin/astirion-apply-theme",
         "usr/share/astirion/control-center.css",
         "usr/share/astirion/desktop-packages.txt",
         "usr/share/astirion/themes/graphite/waybar.css",
@@ -120,7 +121,13 @@ def main() -> int:
         check((AIROOTFS / relative).exists() or (AIROOTFS / relative).is_symlink(),
               f"Missing required desktop file: {relative}")
 
-    print(f"Checked {len(python_files)} Python files, {len(json_files)} JSON files, Wayfire config and package manifests.")
+    qemu_test = ROOT / "iso/test-astirion-boot.py"
+    try:
+        compile(qemu_test.read_text(encoding="utf-8"), str(qemu_test), "exec")
+    except (OSError, SyntaxError) as error:
+        ERRORS.append(f"QEMU boot test Python: {error}")
+
+    print(f"Checked {len(python_files) + 1} Python files, {len(json_files)} JSON files, Wayfire config and package manifests.")
     if ERRORS:
         for error in ERRORS:
             print(f"ERROR: {error}", file=sys.stderr)

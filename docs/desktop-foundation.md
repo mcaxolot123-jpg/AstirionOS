@@ -18,8 +18,9 @@ This branch introduces the first desktop configuration layer for AstirionOS.
 - **Wofi:** application launcher.
 - **Foot:** lightweight terminal.
 - **Thunar:** file manager.
+- **Astirion Control Center:** first GTK4 control-panel prototype.
 
-The user configuration is placed under `/etc/skel/.config` so it becomes the default for newly created users.
+The default user configuration is placed under `/etc/skel/.config`. The ISO build creates a temporary live user named `astirion`, and greetd starts the desktop session for that user.
 
 ## Initial keyboard shortcuts
 
@@ -35,4 +36,6 @@ The user configuration is placed under `/etc/skel/.config` so it becomes the def
 
 ## Current scope
 
-This is the desktop foundation, not a finished operating system image. The next stages are the custom Control Center, live-session integration, installer profile, and QEMU validation.
+The first graphical desktop foundation is in place. The Control Center prototype includes initial controls for Wi-Fi, audio, brightness, Bluetooth, display information, power profiles, resource status and quick-launch tools.
+
+The live-session integration is configured through greetd and an ArchISO pacman hook that creates the temporary user. The ISO still needs to be built and tested in QEMU before this branch can be called boot-validated. The installer profile and persistent installed-system setup remain future stages.

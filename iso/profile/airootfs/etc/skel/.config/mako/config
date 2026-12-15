@@ -15,6 +15,5 @@ layer=overlay
 anchor=top-right
 outer-margin=8
 
-mode=do-not-disturb {
-    invisible=1
-}
+[mode=do-not-disturb]
+invisible=1
